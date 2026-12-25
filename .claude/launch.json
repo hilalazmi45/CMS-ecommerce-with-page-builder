@@ -12,6 +12,18 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev"],
       "port": 5173
+    },
+    {
+      "name": "go",
+      "runtimeExecutable": "go",
+      "runtimeArgs": ["run", "-C", "server", "."],
+      "port": 8127
+    },
+    {
+      "name": "ssr",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["bootstrap/ssr/ssr.js"],
+      "port": 13714
     }
   ]
 }
