@@ -24,9 +24,13 @@ class DashboardController extends Controller
         $thirtyDaysAgo = $now->copy()->subDays(30)->startOfDay();
 
         // ── Revenue per day (last 30 days, paid orders only) ────────────────
+        $dayDateExpression = DB::connection()->getDriverName() === 'sqlite'
+            ? "strftime('%Y-%m-%d', created_at)"
+            : "DATE_FORMAT(created_at, '%Y-%m-%d')";
+
         /** @var Collection<string, int> $revenueByDay */
         $revenueByDay = Order::query()
-            ->selectRaw("strftime('%Y-%m-%d', created_at) as day_date, SUM(total) as day_revenue")
+            ->selectRaw("{$dayDateExpression} as day_date, SUM(total) as day_revenue")
             ->where('payment_status', 'paid')
             ->where('created_at', '>=', $thirtyDaysAgo)
             ->groupBy('day_date')

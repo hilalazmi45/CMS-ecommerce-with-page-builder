@@ -9,9 +9,11 @@ use App\Domain\Inventory\Models\InventoryMovement;
 use App\Domain\Orders\Models\Order;
 use App\Domain\Orders\Models\OrderAddress;
 use App\Domain\Orders\Models\OrderItem;
+use App\Domain\Orders\Models\OrderPickup;
 use App\Domain\Orders\Models\OrderStatusHistory;
 use App\Domain\Promotions\Models\Coupon;
 use App\Domain\Promotions\Models\CouponUsage;
+use App\Domain\Shipping\Models\PickupLocation;
 use App\Domain\Shipping\Models\ShippingZone;
 use App\Domain\Shipping\Models\ShippingZoneMethod;
 use App\Models\User;
@@ -102,6 +104,20 @@ function checkoutPayload(int $shippingMethodId, array $overrides = []): array
         'payment_method' => 'cod',
         'idempotency_key' => Str::ulid()->toString(),
     ], $overrides);
+}
+
+/**
+ * Create an active pickup location.
+ */
+function checkoutPickupLocation(array $overrides = []): PickupLocation
+{
+    return PickupLocation::create(array_merge([
+        'name' => 'KL Branch',
+        'address_line_1' => '1 Jalan Bukit Bintang',
+        'city' => 'Kuala Lumpur',
+        'country' => 'MY',
+        'is_active' => true,
+    ], $overrides));
 }
 
 // ─── Tests ────────────────────────────────────────────────────────────────────
@@ -570,4 +586,156 @@ it('shipping methods endpoint returns empty array for country with no zone', fun
 
     $response->assertStatus(200);
     expect($response->json())->toBeArray()->toBeEmpty();
+});
+
+// ─── LP-3: Local pickup ─────────────────────────────────────────────────────────
+
+it('guest can place a pickup order without a shipping address', function () {
+    $product = checkoutProduct(['regular_price' => 1500]);
+    [, $method] = checkoutShipping([], [
+        'method_type' => 'local_pickup',
+        'title' => 'Store Pickup',
+        'cost' => 0,
+    ]);
+    $location = checkoutPickupLocation();
+    [$cart, $token] = checkoutCart($product, 1);
+
+    $payload = [
+        'email' => 'buyer@example.com',
+        'phone' => '0123456789',
+        'shipping_country' => 'MY',
+        'billing_same_as_shipping' => false,
+        'billing_first_name' => 'Jane',
+        'billing_last_name' => 'Doe',
+        'billing_address_1' => '99 Billing St',
+        'billing_city' => 'Kuala Lumpur',
+        'billing_country' => 'MY',
+        'shipping_method_id' => $method->id,
+        'pickup_location_id' => $location->id,
+        'payment_method' => 'cod',
+        'idempotency_key' => Str::ulid()->toString(),
+    ];
+
+    $response = $this->withSession(['cart_token' => $token])
+        ->post(route('checkout.store'), $payload);
+
+    $response->assertRedirect();
+    $response->assertSessionMissing('error');
+
+    $order = Order::first();
+    expect($order)->not->toBeNull();
+    expect($order->shipping_method)->toBe('Store Pickup');
+
+    // No "shipping" OrderAddress row — nothing is shipped for a pickup order.
+    expect($order->addresses()->where('type', 'shipping')->exists())->toBeFalse();
+
+    // Billing address was collected directly (not derived from an empty shipping address).
+    $billing = $order->addresses()->where('type', 'billing')->first();
+    expect($billing)->not->toBeNull();
+    expect($billing->first_name)->toBe('Jane');
+    expect($billing->address_1)->toBe('99 Billing St');
+
+    // order_pickups row links the order to the selected location.
+    $pickup = OrderPickup::where('order_id', $order->id)->first();
+    expect($pickup)->not->toBeNull();
+    expect($pickup->pickup_location_id)->toBe($location->id);
+});
+
+it('rejects a pickup checkout with no pickup_location_id', function () {
+    $product = checkoutProduct();
+    [, $method] = checkoutShipping([], ['method_type' => 'local_pickup', 'title' => 'Store Pickup', 'cost' => 0]);
+    [$cart, $token] = checkoutCart($product, 1);
+
+    $payload = [
+        'email' => 'buyer@example.com',
+        'shipping_country' => 'MY',
+        'billing_same_as_shipping' => false,
+        'billing_first_name' => 'Jane',
+        'billing_last_name' => 'Doe',
+        'billing_address_1' => '99 Billing St',
+        'billing_city' => 'Kuala Lumpur',
+        'billing_country' => 'MY',
+        'shipping_method_id' => $method->id,
+        'payment_method' => 'cod',
+        'idempotency_key' => Str::ulid()->toString(),
+    ];
+
+    $response = $this->withSession(['cart_token' => $token])
+        ->post(route('checkout.store'), $payload);
+
+    $response->assertSessionHasErrors('pickup_location_id');
+    expect(Order::count())->toBe(0);
+});
+
+it('rejects a pickup checkout with an inactive pickup location', function () {
+    $product = checkoutProduct();
+    [, $method] = checkoutShipping([], ['method_type' => 'local_pickup', 'title' => 'Store Pickup', 'cost' => 0]);
+    $location = checkoutPickupLocation(['is_active' => false]);
+    [$cart, $token] = checkoutCart($product, 1);
+
+    $payload = [
+        'email' => 'buyer@example.com',
+        'shipping_country' => 'MY',
+        'billing_same_as_shipping' => false,
+        'billing_first_name' => 'Jane',
+        'billing_last_name' => 'Doe',
+        'billing_address_1' => '99 Billing St',
+        'billing_city' => 'Kuala Lumpur',
+        'billing_country' => 'MY',
+        'shipping_method_id' => $method->id,
+        'pickup_location_id' => $location->id,
+        'payment_method' => 'cod',
+        'idempotency_key' => Str::ulid()->toString(),
+    ];
+
+    $response = $this->withSession(['cart_token' => $token])
+        ->post(route('checkout.store'), $payload);
+
+    $response->assertSessionHasErrors('pickup_location_id');
+    expect(Order::count())->toBe(0);
+});
+
+it('ignores billing_same_as_shipping and requires billing details directly for pickup', function () {
+    $product = checkoutProduct();
+    [, $method] = checkoutShipping([], ['method_type' => 'local_pickup', 'title' => 'Store Pickup', 'cost' => 0]);
+    $location = checkoutPickupLocation();
+    [$cart, $token] = checkoutCart($product, 1);
+
+    // Client sends billing_same_as_shipping=true with no billing_* fields — the
+    // server must ignore that flag for pickup orders and require billing details
+    // directly, since there is no shipping address to fall back to (§23 LP-3).
+    $payload = [
+        'email' => 'buyer@example.com',
+        'shipping_country' => 'MY',
+        'billing_same_as_shipping' => true,
+        'shipping_method_id' => $method->id,
+        'pickup_location_id' => $location->id,
+        'payment_method' => 'cod',
+        'idempotency_key' => Str::ulid()->toString(),
+    ];
+
+    $response = $this->withSession(['cart_token' => $token])
+        ->post(route('checkout.store'), $payload);
+
+    $response->assertSessionHasErrors(['billing_first_name', 'billing_last_name', 'billing_address_1', 'billing_city']);
+    expect(Order::count())->toBe(0);
+});
+
+it('non-pickup checkout still requires a shipping address (regression)', function () {
+    $product = checkoutProduct();
+    [, $method] = checkoutShipping();
+    [$cart, $token] = checkoutCart($product, 1);
+
+    $payload = checkoutPayload($method->id, [
+        'shipping_first_name' => null,
+        'shipping_last_name' => null,
+        'shipping_address_1' => null,
+        'shipping_city' => null,
+    ]);
+
+    $response = $this->withSession(['cart_token' => $token])
+        ->post(route('checkout.store'), $payload);
+
+    $response->assertSessionHasErrors(['shipping_first_name', 'shipping_last_name', 'shipping_address_1', 'shipping_city']);
+    expect(Order::count())->toBe(0);
 });

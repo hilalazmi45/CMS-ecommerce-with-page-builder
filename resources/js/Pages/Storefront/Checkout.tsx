@@ -29,6 +29,7 @@ import {
     Loader2,
     MapPin,
     ShoppingBag,
+    Store,
     Truck,
     CreditCard,
     ClipboardList,
@@ -68,6 +69,7 @@ interface CheckoutFormData {
     billing_postcode: string;
     billing_country: string;
     shipping_method_id: number;
+    pickup_location_id: number;
     customer_note: string;
     payment_method: string;
     idempotency_key: string;
@@ -77,6 +79,19 @@ interface CheckoutPageProps {
     cart: CartSummary;
     shippingMethods: ShippingMethod[];
     idempotencyKey: string;
+}
+
+interface PickupLocationOption {
+    id: number;
+    name: string;
+    address_line_1: string;
+    address_line_2: string | null;
+    city: string;
+    state: string | null;
+    postcode: string | null;
+    country: string;
+    phone: string | null;
+    note: string | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -276,6 +291,35 @@ function useShippingMethods(initialMethods: ShippingMethod[]) {
 }
 
 // ---------------------------------------------------------------------------
+// Pickup locations loader
+// ---------------------------------------------------------------------------
+
+function usePickupLocations() {
+    const [locations, setLocations] = useState<PickupLocationOption[]>([]);
+    const [loading, setLoading] = useState(false);
+    const [loaded, setLoaded] = useState(false);
+
+    const fetchLocations = useCallback(async () => {
+        setLoading(true);
+        try {
+            const axiosInstance = (window as Window & { axios: AxiosInstance })
+                .axios;
+            const response = await axiosInstance.get<PickupLocationOption[]>(
+                '/checkout/pickup-locations',
+            );
+            setLocations(response.data);
+        } catch {
+            setLocations([]);
+        } finally {
+            setLoading(false);
+            setLoaded(true);
+        }
+    }, []);
+
+    return { locations, loading, loaded, fetchLocations };
+}
+
+// ---------------------------------------------------------------------------
 // Order summary sidebar
 // ---------------------------------------------------------------------------
 
@@ -423,6 +467,7 @@ export default function Checkout({
         billing_postcode: '',
         billing_country: '',
         shipping_method_id: 0,
+        pickup_location_id: 0,
         customer_note: '',
         payment_method: 'cod',
         idempotency_key: idempotencyKey,
@@ -472,6 +517,56 @@ export default function Checkout({
 
     const selectedMethod =
         methods.find((m) => m.id === shippingMethodId) ?? null;
+
+    const isPickupMethod = selectedMethod?.method_type === 'local_pickup';
+
+    // -----------------------------------------------------------------------
+    // Pickup locations — fetched once, the first time a local_pickup method
+    // is selected (§23 LP-3). Nothing is shipped for a pickup order, so the
+    // shipping recipient/address fields are hidden and billing is always
+    // collected directly instead of falling back to "same as shipping".
+    // -----------------------------------------------------------------------
+
+    const {
+        locations: pickupLocations,
+        loading: pickupLocationsLoading,
+        loaded: pickupLocationsLoaded,
+        fetchLocations,
+    } = usePickupLocations();
+
+    useEffect(() => {
+        if (isPickupMethod && !pickupLocationsLoaded) {
+            void fetchLocations();
+        }
+    }, [isPickupMethod, pickupLocationsLoaded, fetchLocations]);
+
+    // Reset the selected location if it's no longer offered, or if the
+    // customer switches away from a pickup method.
+    useEffect(() => {
+        if (!isPickupMethod && form.data.pickup_location_id !== 0) {
+            setDataRef.current('pickup_location_id', 0);
+            return;
+        }
+        if (
+            isPickupMethod &&
+            form.data.pickup_location_id !== 0 &&
+            pickupLocationsLoaded &&
+            !pickupLocations.some((l) => l.id === form.data.pickup_location_id)
+        ) {
+            setDataRef.current('pickup_location_id', 0);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isPickupMethod, pickupLocations, pickupLocationsLoaded]);
+
+    // A pickup order has no shipping address to mirror, so billing must
+    // always be collected directly — force the toggle off (mirrors the
+    // server's own prepareForValidation() forcing in StoreCheckoutRequest).
+    useEffect(() => {
+        if (isPickupMethod && form.data.billing_same_as_shipping) {
+            setDataRef.current('billing_same_as_shipping', false);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isPickupMethod]);
 
     // -----------------------------------------------------------------------
     // Focus-first-error on validation failure
@@ -628,97 +723,111 @@ export default function Checkout({
                             title="Shipping Address"
                         >
                             <div className="space-y-4">
+                                {isPickupMethod && (
+                                    <p className="text-sm text-gray-500">
+                                        Nothing will be shipped for this
+                                        order — choose your country/state to
+                                        see pickup locations below.
+                                    </p>
+                                )}
+
+                                {!isPickupMethod && (
+                                    <>
+                                        <AddressGrid>
+                                            <div>
+                                                <FieldLabel
+                                                    htmlFor="shipping_first_name"
+                                                    required
+                                                >
+                                                    First name
+                                                </FieldLabel>
+                                                <input
+                                                    type="text"
+                                                    autoComplete="shipping given-name"
+                                                    {...field('shipping_first_name')}
+                                                    placeholder="Ali"
+                                                />
+                                                {err('shipping_first_name')}
+                                            </div>
+                                            <div>
+                                                <FieldLabel
+                                                    htmlFor="shipping_last_name"
+                                                    required
+                                                >
+                                                    Last name
+                                                </FieldLabel>
+                                                <input
+                                                    type="text"
+                                                    autoComplete="shipping family-name"
+                                                    {...field('shipping_last_name')}
+                                                    placeholder="Abdullah"
+                                                />
+                                                {err('shipping_last_name')}
+                                            </div>
+                                        </AddressGrid>
+
+                                        <div>
+                                            <FieldLabel htmlFor="shipping_company">
+                                                Company (optional)
+                                            </FieldLabel>
+                                            <input
+                                                type="text"
+                                                autoComplete="shipping organization"
+                                                {...field('shipping_company')}
+                                                placeholder="Acme Sdn Bhd"
+                                            />
+                                            {err('shipping_company')}
+                                        </div>
+
+                                        <div>
+                                            <FieldLabel
+                                                htmlFor="shipping_address_1"
+                                                required
+                                            >
+                                                Address line 1
+                                            </FieldLabel>
+                                            <input
+                                                type="text"
+                                                autoComplete="shipping address-line1"
+                                                {...field('shipping_address_1')}
+                                                placeholder="123 Jalan Merdeka"
+                                            />
+                                            {err('shipping_address_1')}
+                                        </div>
+
+                                        <div>
+                                            <FieldLabel htmlFor="shipping_address_2">
+                                                Address line 2 (optional)
+                                            </FieldLabel>
+                                            <input
+                                                type="text"
+                                                autoComplete="shipping address-line2"
+                                                {...field('shipping_address_2')}
+                                                placeholder="Unit 4B, Kompleks ABC"
+                                            />
+                                            {err('shipping_address_2')}
+                                        </div>
+                                    </>
+                                )}
+
                                 <AddressGrid>
-                                    <div>
-                                        <FieldLabel
-                                            htmlFor="shipping_first_name"
-                                            required
-                                        >
-                                            First name
-                                        </FieldLabel>
-                                        <input
-                                            type="text"
-                                            autoComplete="shipping given-name"
-                                            {...field('shipping_first_name')}
-                                            placeholder="Ali"
-                                        />
-                                        {err('shipping_first_name')}
-                                    </div>
-                                    <div>
-                                        <FieldLabel
-                                            htmlFor="shipping_last_name"
-                                            required
-                                        >
-                                            Last name
-                                        </FieldLabel>
-                                        <input
-                                            type="text"
-                                            autoComplete="shipping family-name"
-                                            {...field('shipping_last_name')}
-                                            placeholder="Abdullah"
-                                        />
-                                        {err('shipping_last_name')}
-                                    </div>
-                                </AddressGrid>
-
-                                <div>
-                                    <FieldLabel htmlFor="shipping_company">
-                                        Company (optional)
-                                    </FieldLabel>
-                                    <input
-                                        type="text"
-                                        autoComplete="shipping organization"
-                                        {...field('shipping_company')}
-                                        placeholder="Acme Sdn Bhd"
-                                    />
-                                    {err('shipping_company')}
-                                </div>
-
-                                <div>
-                                    <FieldLabel
-                                        htmlFor="shipping_address_1"
-                                        required
-                                    >
-                                        Address line 1
-                                    </FieldLabel>
-                                    <input
-                                        type="text"
-                                        autoComplete="shipping address-line1"
-                                        {...field('shipping_address_1')}
-                                        placeholder="123 Jalan Merdeka"
-                                    />
-                                    {err('shipping_address_1')}
-                                </div>
-
-                                <div>
-                                    <FieldLabel htmlFor="shipping_address_2">
-                                        Address line 2 (optional)
-                                    </FieldLabel>
-                                    <input
-                                        type="text"
-                                        autoComplete="shipping address-line2"
-                                        {...field('shipping_address_2')}
-                                        placeholder="Unit 4B, Kompleks ABC"
-                                    />
-                                    {err('shipping_address_2')}
-                                </div>
-
-                                <AddressGrid>
-                                    <div>
-                                        <FieldLabel
-                                            htmlFor="shipping_city"
-                                            required
-                                        >
-                                            City
-                                        </FieldLabel>
-                                        <input
-                                            type="text"
-                                            autoComplete="shipping address-level2"
-                                            {...field('shipping_city')}
-                                            placeholder="Kuala Lumpur"
-                                        />
-                                        {err('shipping_city')}
-                                    </div>
+                                    {!isPickupMethod && (
+                                        <div>
+                                            <FieldLabel
+                                                htmlFor="shipping_city"
+                                                required
+                                            >
+                                                City
+                                            </FieldLabel>
+                                            <input
+                                                type="text"
+                                                autoComplete="shipping address-level2"
+                                                {...field('shipping_city')}
+                                                placeholder="Kuala Lumpur"
+                                            />
+                                            {err('shipping_city')}
+                                        </div>
+                                    )}
                                     <div>
                                         <FieldLabel htmlFor="shipping_state">
                                             State / Province
@@ -734,18 +843,20 @@ export default function Checkout({
                                 </AddressGrid>
 
                                 <AddressGrid>
-                                    <div>
-                                        <FieldLabel htmlFor="shipping_postcode">
-                                            Postcode
-                                        </FieldLabel>
-                                        <input
-                                            type="text"
-                                            autoComplete="shipping postal-code"
-                                            {...field('shipping_postcode')}
-                                            placeholder="50450"
-                                        />
-                                        {err('shipping_postcode')}
-                                    </div>
+                                    {!isPickupMethod && (
+                                        <div>
+                                            <FieldLabel htmlFor="shipping_postcode">
+                                                Postcode
+                                            </FieldLabel>
+                                            <input
+                                                type="text"
+                                                autoComplete="shipping postal-code"
+                                                {...field('shipping_postcode')}
+                                                placeholder="50450"
+                                            />
+                                            {err('shipping_postcode')}
+                                        </div>
+                                    )}
                                     <div>
                                         <FieldLabel
                                             htmlFor="shipping_country"
@@ -782,32 +893,35 @@ export default function Checkout({
                             icon={<ClipboardList size={14} aria-hidden="true" />}
                             title="Billing Address"
                         >
-                            {/* Same-as-shipping checkbox */}
-                            <div className="mb-4 flex items-center gap-2">
-                                <input
-                                    id="billing_same_as_shipping"
-                                    type="checkbox"
-                                    checked={
-                                        form.data.billing_same_as_shipping
-                                    }
-                                    onChange={(e) =>
-                                        form.setData(
-                                            'billing_same_as_shipping',
-                                            e.target.checked,
-                                        )
-                                    }
-                                    disabled={form.processing}
-                                    className="h-4 w-4 rounded border-gray-300 text-[#e60012] focus:ring-[#e60012]"
-                                />
-                                <label
-                                    htmlFor="billing_same_as_shipping"
-                                    className="text-sm font-medium text-gray-700"
-                                >
-                                    Same as shipping address
-                                </label>
-                            </div>
+                            {/* Same-as-shipping checkbox — not offered for pickup
+                                orders, since there is no shipping address to mirror. */}
+                            {!isPickupMethod && (
+                                <div className="mb-4 flex items-center gap-2">
+                                    <input
+                                        id="billing_same_as_shipping"
+                                        type="checkbox"
+                                        checked={
+                                            form.data.billing_same_as_shipping
+                                        }
+                                        onChange={(e) =>
+                                            form.setData(
+                                                'billing_same_as_shipping',
+                                                e.target.checked,
+                                            )
+                                        }
+                                        disabled={form.processing}
+                                        className="h-4 w-4 rounded border-gray-300 text-[#e60012] focus:ring-[#e60012]"
+                                    />
+                                    <label
+                                        htmlFor="billing_same_as_shipping"
+                                        className="text-sm font-medium text-gray-700"
+                                    >
+                                        Same as shipping address
+                                    </label>
+                                </div>
+                            )}
 
-                            {!form.data.billing_same_as_shipping && (
+                            {(isPickupMethod || !form.data.billing_same_as_shipping) && (
                                 <div className="space-y-4">
                                     <AddressGrid>
                                         <div>
@@ -1051,6 +1165,97 @@ export default function Checkout({
                                 </p>
                             )}
                         </SectionCard>
+
+                        {/* ---- Pickup location (only when a local_pickup method is selected) ---- */}
+                        {isPickupMethod && (
+                            <SectionCard
+                                id="section-pickup-location"
+                                icon={<Store size={14} aria-hidden="true" />}
+                                title="Pickup Location"
+                            >
+                                {pickupLocationsLoading ? (
+                                    <div className="flex items-center gap-2 text-sm text-gray-500">
+                                        <Loader2
+                                            size={16}
+                                            className="animate-spin"
+                                            aria-hidden="true"
+                                        />
+                                        Loading pickup locations…
+                                    </div>
+                                ) : pickupLocations.length === 0 ? (
+                                    <p className="text-sm text-gray-500">
+                                        No pickup locations are available
+                                        right now.
+                                    </p>
+                                ) : (
+                                    <fieldset>
+                                        <legend className="sr-only">
+                                            Choose a pickup location
+                                        </legend>
+                                        <div className="space-y-3">
+                                            {pickupLocations.map((location) => {
+                                                const selected =
+                                                    form.data
+                                                        .pickup_location_id ===
+                                                    location.id;
+                                                return (
+                                                    <label
+                                                        key={location.id}
+                                                        className={[
+                                                            'flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors',
+                                                            selected
+                                                                ? 'border-[#e60012] bg-red-50'
+                                                                : 'border-gray-200 bg-white hover:border-gray-300',
+                                                            form.processing
+                                                                ? 'cursor-not-allowed opacity-60'
+                                                                : '',
+                                                        ].join(' ')}
+                                                    >
+                                                        <input
+                                                            type="radio"
+                                                            name="pickup_location_id"
+                                                            value={location.id}
+                                                            checked={selected}
+                                                            onChange={() =>
+                                                                form.setData(
+                                                                    'pickup_location_id',
+                                                                    location.id,
+                                                                )
+                                                            }
+                                                            disabled={
+                                                                form.processing
+                                                            }
+                                                            className="mt-0.5 h-4 w-4 border-gray-300 text-[#e60012] focus:ring-[#e60012]"
+                                                        />
+                                                        <div>
+                                                            <span className="block text-sm font-semibold text-gray-900">
+                                                                {location.name}
+                                                            </span>
+                                                            <span className="block text-xs text-gray-500">
+                                                                {location.address_line_1}
+                                                                {location.address_line_2
+                                                                    ? `, ${location.address_line_2}`
+                                                                    : ''}
+                                                                , {location.city}
+                                                                {location.state
+                                                                    ? `, ${location.state}`
+                                                                    : ''}
+                                                            </span>
+                                                            {location.phone && (
+                                                                <span className="block text-xs text-gray-500">
+                                                                    {location.phone}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    </label>
+                                                );
+                                            })}
+                                        </div>
+                                    </fieldset>
+                                )}
+                                {err('pickup_location_id')}
+                            </SectionCard>
+                        )}
 
                         {/* ---- Payment ---- */}
                         <SectionCard

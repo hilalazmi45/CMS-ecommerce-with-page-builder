@@ -21,6 +21,8 @@ use App\Domain\Promotions\Exceptions\CouponException;
 use App\Domain\Shared\Idempotency\IdempotencyConflictException;
 use App\Domain\Shared\Idempotency\IdempotencyService;
 use App\Domain\Shipping\Exceptions\ShippingException;
+use App\Domain\Shipping\Models\PickupLocation;
+use App\Domain\Shipping\Services\PickupLocationService;
 use App\Domain\Shipping\Services\ShippingService;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Storefront\StoreCheckoutRequest;
@@ -39,6 +41,7 @@ class CheckoutController extends Controller
         private readonly IdempotencyService $idempotencyService,
         private readonly ShippingService $shippingService,
         private readonly PaymentInitiationService $paymentInitiationService,
+        private readonly PickupLocationService $pickupLocationService,
     ) {}
 
     /**
@@ -50,7 +53,7 @@ class CheckoutController extends Controller
      */
     public function index(Request $request): Response|RedirectResponse
     {
-        $cart = $this->currentCart($request);
+        $cart = $this->resolveCheckoutCart($request);
 
         if ($cart === null || $cart->items()->count() === 0) {
             return redirect()->route('cart.index');
@@ -78,7 +81,8 @@ class CheckoutController extends Controller
      */
     public function store(StoreCheckoutRequest $request): RedirectResponse|\Symfony\Component\HttpFoundation\Response
     {
-        $cart = $this->currentCart($request);
+        $isExpress = $this->isExpressCheckout($request);
+        $cart = $this->resolveCheckoutCart($request);
 
         if ($cart === null || $cart->items()->count() === 0) {
             return redirect()->route('cart.index');
@@ -98,6 +102,20 @@ class CheckoutController extends Controller
             'billing_city', 'billing_country',
             'shipping_method_id', 'payment_method', 'customer_note',
         ]);
+
+        // Express checkout has no persistent cart identity to key off of the
+        // way a normal checkout does — fold the express line's identity into
+        // the fingerprint so a reused idempotency key with a DIFFERENT Buy Now
+        // item is treated as a materially different request (409), per §9.4.
+        if ($isExpress) {
+            $expressItem = $cart->items->first();
+            $fingerprint['_express_line'] = $expressItem !== null ? [
+                'product_id' => $expressItem->product_id,
+                'variation_id' => $expressItem->variation_id,
+                'quantity' => $expressItem->quantity,
+                'addon_fingerprint' => $expressItem->addon_fingerprint,
+            ] : null;
+        }
 
         try {
             $result = $this->idempotencyService->remember(
@@ -157,6 +175,12 @@ class CheckoutController extends Controller
         // without being authenticated (guest checkout support).
         $request->session()->push('recent_orders', $orderUlid);
 
+        // Leave express mode so the shopper returns to normal browsing/shopping
+        // afterwards. Safe to call on an idempotent replay too.
+        if ($isExpress) {
+            $request->session()->forget(['checkout_mode', 'express_cart_token']);
+        }
+
         // For redirect gateways (Billplz, PayPal), send the customer to the
         // provider's hosted payment page. Inertia::location() performs a full
         // browser redirect (not an Inertia navigation) so it works with external URLs.
@@ -181,7 +205,7 @@ class CheckoutController extends Controller
             'state' => ['nullable', 'string', 'max:191'],
         ]);
 
-        $cart = $this->currentCart($request);
+        $cart = $this->resolveCheckoutCart($request);
         $subtotalMinor = 0;
 
         if ($cart !== null) {
@@ -207,6 +231,32 @@ class CheckoutController extends Controller
     }
 
     /**
+     * Return active pickup locations for the checkout location picker.
+     *
+     * Shown when the customer selects a shipping method with
+     * method_type = 'local_pickup' (§23 LP-3).
+     */
+    public function pickupLocations(): JsonResponse
+    {
+        $locations = $this->pickupLocationService->activeList();
+
+        return response()->json(
+            $locations->map(fn (PickupLocation $l) => [
+                'id' => $l->id,
+                'name' => $l->name,
+                'address_line_1' => $l->address_line_1,
+                'address_line_2' => $l->address_line_2,
+                'city' => $l->city,
+                'state' => $l->state,
+                'postcode' => $l->postcode,
+                'country' => $l->country,
+                'phone' => $l->phone,
+                'note' => $l->note,
+            ])->values()->all()
+        );
+    }
+
+    /**
      * Show the order confirmation page.
      *
      * Authorises ownership: the authenticated user whose ID matches the order,
@@ -223,7 +273,7 @@ class CheckoutController extends Controller
             abort(403, 'You do not have permission to view this order.');
         }
 
-        $order->load(['items', 'addresses']);
+        $order->load(['items', 'addresses', 'pickup.location']);
 
         // Curate the payload — never expose internal fields (ip_address,
         // admin_note, user_id, internal status history) to the customer (§6.3/§11.3).
@@ -266,6 +316,16 @@ class CheckoutController extends Controller
                     'phone' => $a->phone,
                     'email' => $a->email,
                 ])->all(),
+                'pickup' => $order->pickup !== null ? [
+                    'name' => $order->pickup->location->name,
+                    'address_line_1' => $order->pickup->location->address_line_1,
+                    'address_line_2' => $order->pickup->location->address_line_2,
+                    'city' => $order->pickup->location->city,
+                    'state' => $order->pickup->location->state,
+                    'postcode' => $order->pickup->location->postcode,
+                    'country' => $order->pickup->location->country,
+                    'phone' => $order->pickup->location->phone,
+                ] : null,
             ],
         ]);
     }
@@ -286,5 +346,35 @@ class CheckoutController extends Controller
             $this->sessionToken($request),
             false,
         );
+    }
+
+    /**
+     * Resolve the cart to check out — the isolated express cart when the
+     * shopper arrived via Buy Now, otherwise the standard shopping cart.
+     *
+     * Falls back to the standard cart if express mode is flagged but no
+     * express cart with items exists (e.g. session state outlived the cart),
+     * rather than dead-ending the request.
+     */
+    private function resolveCheckoutCart(Request $request): ?Cart
+    {
+        if ($this->isExpressCheckout($request)) {
+            $expressToken = $request->session()->get('express_cart_token');
+
+            if ($expressToken !== null) {
+                $expressCart = $this->cartService->resolveExpress($request->user(), (string) $expressToken, false);
+
+                if ($expressCart !== null && $expressCart->items()->count() > 0) {
+                    return $expressCart;
+                }
+            }
+        }
+
+        return $this->currentCart($request);
+    }
+
+    private function isExpressCheckout(Request $request): bool
+    {
+        return $request->session()->get('checkout_mode') === 'express';
     }
 }

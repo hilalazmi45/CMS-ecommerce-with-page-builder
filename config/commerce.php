@@ -41,6 +41,35 @@ return [
         'ttl' => (int) env('PAGE_CACHE_TTL', 3600),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Product Add-ons (warranty / bundle options)
+    |--------------------------------------------------------------------------
+    |
+    | Master switch for the product add-on engine (CLAUDE.md §9.10). Disabled
+    | by default: with it off, submitted addon_option_ids are ignored and the
+    | storefront product page does not expose add-on groups, so products with
+    | no add-ons behave exactly as before.
+    |
+    */
+    'addons' => [
+        'enabled' => env('COMMERCE_ADDONS_ENABLED', false),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Express "Buy Now" Checkout
+    |--------------------------------------------------------------------------
+    |
+    | Master switch for the single-item express checkout flow. Disabled by
+    | default: the /buy-now endpoint 404s and no Buy Now button should be
+    | rendered, so the storefront behaves exactly as before.
+    |
+    */
+    'buy_now' => [
+        'enabled' => env('COMMERCE_BUY_NOW_ENABLED', false),
+    ],
+
     'payments' => [
         'cod' => [
             'enabled' => env('COMMERCE_COD_ENABLED', true),

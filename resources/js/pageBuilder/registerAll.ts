@@ -40,6 +40,57 @@ registerWidgetMigration('columns', 1, (c: PageComponent): PageComponent => {
     };
 });
 
+// ─── ProductGalleryWidget v1 → v2 (Senheng PDP redesign: zoom, thumbnail position, promo banner) ───
+registerWidgetMigration('product-gallery', 1, (c: PageComponent): PageComponent => ({
+    ...c,
+    version: 2,
+    settings: {
+        thumbnailPosition: 'left',
+        showZoom: true,
+        zoomMode: 'hover',
+        aspectRatio: 'square',
+        promoBanner: {
+            enabled: false,
+            text: '6% S-COIN CASHBACK',
+            imageUrl: '',
+            position: 'bottom-left',
+            bgColor: '#e11d48',
+            textColor: '#ffffff',
+        },
+        ...c.settings,
+    },
+}));
+
+// ─── ProductSummaryWidget v1 → v2 (Senheng PDP redesign: installment, S-Coin, badges, Buy Now, Share & Earn) ───
+registerWidgetMigration('product-summary', 1, (c: PageComponent): PageComponent => ({
+    ...c,
+    version: 2,
+    settings: {
+        installment: {
+            enabled: true,
+            tenureMonths: 36,
+            interestLabel: '0% Interest',
+            provider: '',
+            banks: [],
+            minAmountMinor: 0,
+            infoUrl: '',
+        },
+        scoin: { enabled: true, rate: 1, label: 'S-Coin' },
+        badges: [],
+        showSku: true,
+        showWishlist: true,
+        showCompare: true,
+        showShareEarn: true,
+        shareEarn: { enabled: true, label: 'Share & Earn', shareUrl: '', message: 'Check out this product:' },
+        ratingLinkTarget: '#reviews-heading',
+        buyNow: { enabled: false, label: 'Buy Now' },
+        buyNowUrl: '',
+        addToCartLabel: 'Add to Cart',
+        tncUrl: '',
+        ...c.settings,
+    },
+}));
+
 // Tier 1 — layout + core content
 import './widgets/SectionWidget';
 import './widgets/ContainerWidget';
@@ -115,6 +166,7 @@ import './widgets/ProductGalleryWidget';
 import './widgets/ProductSummaryWidget';
 import './widgets/ProductTabsInfoWidget';
 import './widgets/RelatedProductsWidget';
+import './widgets/ServiceBenefitsWidget';
 
 // Tier 7 — Phase E advanced widgets
 import './widgets/SearchWidget';

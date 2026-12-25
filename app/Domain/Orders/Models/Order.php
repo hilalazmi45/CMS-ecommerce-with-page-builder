@@ -86,6 +86,12 @@ class Order extends Model
         return $this->hasOne(OrderAddress::class)->where('type', 'shipping');
     }
 
+    /** @return HasOne<OrderPickup, $this> */
+    public function pickup(): HasOne
+    {
+        return $this->hasOne(OrderPickup::class);
+    }
+
     public function scopePending($query)
     {
         return $query->where('status', 'pending');

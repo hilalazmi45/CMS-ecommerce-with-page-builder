@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Domain\Orders\Services;
 
+use App\Domain\Addons\Exceptions\AddonValidationException;
+use App\Domain\Addons\Services\AddonConfigurationValidator;
+use App\Domain\Addons\Services\AddonPricingService;
 use App\Domain\Cart\Models\Cart;
 use App\Domain\Catalogue\Models\Product;
 use App\Domain\Catalogue\Models\ProductVariation;
@@ -13,6 +16,7 @@ use App\Domain\Orders\Exceptions\CheckoutException;
 use App\Domain\Orders\Models\Order;
 use App\Domain\Orders\Models\OrderAddress;
 use App\Domain\Orders\Models\OrderItem;
+use App\Domain\Orders\Models\OrderPickup;
 use App\Domain\Orders\Models\OrderStatusHistory;
 use App\Domain\Orders\ValueObjects\CheckoutData;
 use App\Domain\Orders\ValueObjects\LineItem;
@@ -22,6 +26,7 @@ use App\Domain\Promotions\Exceptions\CouponException;
 use App\Domain\Promotions\Models\Coupon;
 use App\Domain\Promotions\Services\CouponService;
 use App\Domain\Shipping\Exceptions\ShippingException;
+use App\Domain\Shipping\Models\PickupLocation;
 use App\Domain\Shipping\Services\ShippingService;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -46,6 +51,8 @@ class OrderPlacementService
         private readonly CouponService $couponService,
         private readonly InventoryService $inventoryService,
         private readonly TaxService $taxService,
+        private readonly AddonConfigurationValidator $addonValidator,
+        private readonly AddonPricingService $addonPricing,
     ) {}
 
     /**
@@ -57,17 +64,23 @@ class OrderPlacementService
      *
      * Steps:
      *  1. Load cart items; throw CheckoutException when empty.
-     *  2. Per-item: reload product (must be active) + variation; resolve server
-     *     unit price; build LineItem; collect snapshot data.
+     *  2. Per-item: reload product (must be active) + variation; re-validate
+     *     the add-on selection against the current database (never the cart's
+     *     cached price — CLAUDE.md §9.10) and re-price with it; build
+     *     LineItem; collect snapshot data.
      *  3. Sum subtotal.
      *  4. Coupon: re-validate; if still valid compute discount; if invalid
      *     throw CouponException (per §16.2 — do not silently drop discount).
      *  5. Resolve + validate shipping method (ShippingService::resolveMethod).
+     *     For local_pickup methods, also resolve + validate the selected
+     *     active PickupLocation (§23 LP-3).
      *  6. Compute tax on (subtotal − discount) via TaxService.
      *  7. Calculate final totals.
      *  8. Create Order.
      *  9. Create OrderItems (snapshots).
-     * 10. Create billing + shipping OrderAddress rows.
+     * 10. Create billing OrderAddress row, plus a shipping OrderAddress row
+     *     unless a pickup location was selected (10b: record it in
+     *     order_pickups instead — nothing is shipped for a pickup order).
      * 11. Create initial OrderStatusHistory (null → 'pending').
      * 12. Inventory: reserve() then commit() for each line.
      * 13. Coupon redeem if applicable.
@@ -127,7 +140,27 @@ class OrderPlacementService
                     }
                 }
 
-                $unitPrice = $this->resolveUnitPrice($product, $variation, $currency);
+                // Re-validate the cart line's add-on selection against the
+                // CURRENT database state — never trust the cart's cached
+                // price_delta (CLAUDE.md §9.2/§9.10). Only the option ids from
+                // the stored snapshot are reused; every other value (label,
+                // sku, price) is re-sourced fresh by the validator.
+                //
+                // Always validated, even when no options were selected: a
+                // group may have become required after the line was added to
+                // the cart, and that must still be caught here.
+                $optionIds = array_column($cartItem->addon_config ?? [], 'option_id');
+
+                try {
+                    $addonConfig = $this->addonValidator->validateAndBuild($product, $optionIds);
+                } catch (AddonValidationException $e) {
+                    throw new CheckoutException(
+                        "Add-on selection for \"{$product->name}\" is no longer valid: {$e->getMessage()}"
+                    );
+                }
+
+                $baseUnitPrice = $this->resolveUnitPrice($product, $variation, $currency);
+                $unitPrice = $this->addonPricing->unitPriceWithAddons($baseUnitPrice, $addonConfig);
                 $lineItems[] = new LineItem($unitPrice, $cartItem->quantity);
 
                 // Line context for coupon eligibility (product/category rules + BOGO).
@@ -152,6 +185,8 @@ class OrderPlacementService
                     'tax' => 0,
                     'total' => $unitPrice->multiply($cartItem->quantity)->minor,
                     'meta' => $this->variationMeta($variation),
+                    'addon_config' => $addonConfig->toSnapshot(),
+                    'addon_price_delta' => $addonConfig->totalPriceDelta(),
                     // Kept for the inventory step below
                     '_product' => $product,
                     '_variation' => $variation,
@@ -198,6 +233,20 @@ class OrderPlacementService
             );
             $shippingMoney = Money::of($shippingMethod->cost, $currency);
 
+            // For local_pickup methods, a specific active PickupLocation must be
+            // selected — never trust the client's method_type, only the
+            // authoritative method just resolved above (§23 LP-3).
+            $pickupLocation = null;
+            if ($shippingMethod->method_type === 'local_pickup') {
+                $pickupLocation = $data->pickupLocationId !== null
+                    ? PickupLocation::query()->where('is_active', true)->find($data->pickupLocationId)
+                    : null;
+
+                if ($pickupLocation === null) {
+                    throw new ShippingException('The selected pickup location is no longer available.');
+                }
+            }
+
             // ── 6. Tax ──────────────────────────────────────────────────────
             // Discount is applied before tax (CLAUDE.md §9.8).
             $taxableBase = $subtotal->subtract($discountMoney->min($subtotal));
@@ -240,26 +289,34 @@ class OrderPlacementService
                     'tax' => $snap['tax'],
                     'total' => $snap['total'],
                     'meta' => $snap['meta'],
+                    'addon_config' => $snap['addon_config'],
+                    'addon_price_delta' => $snap['addon_price_delta'],
                 ]);
             }
 
             // ── 10. Create addresses ────────────────────────────────────────
-            $shippingAddr = $data->shippingAddressArray();
-            OrderAddress::create([
-                'order_id' => $order->id,
-                'type' => 'shipping',
-                'first_name' => $shippingAddr['first_name'],
-                'last_name' => $shippingAddr['last_name'],
-                'company' => $shippingAddr['company'] ?? null,
-                'address_1' => $shippingAddr['address_1'],
-                'address_2' => $shippingAddr['address_2'] ?? null,
-                'city' => $shippingAddr['city'],
-                'state' => $shippingAddr['state'] ?? null,
-                'postcode' => $shippingAddr['postcode'] ?? null,
-                'country' => $shippingAddr['country'],
-                'phone' => $shippingAddr['phone'] ?? null,
-                'email' => $shippingAddr['email'] ?? null,
-            ]);
+            // Pickup orders have no shipment, so no "shipping" OrderAddress row
+            // is created — the selected location is recorded in order_pickups
+            // instead (step 10b). The confirmation page already renders
+            // gracefully when no shipping address row exists.
+            if ($pickupLocation === null) {
+                $shippingAddr = $data->shippingAddressArray();
+                OrderAddress::create([
+                    'order_id' => $order->id,
+                    'type' => 'shipping',
+                    'first_name' => $shippingAddr['first_name'],
+                    'last_name' => $shippingAddr['last_name'],
+                    'company' => $shippingAddr['company'] ?? null,
+                    'address_1' => $shippingAddr['address_1'],
+                    'address_2' => $shippingAddr['address_2'] ?? null,
+                    'city' => $shippingAddr['city'],
+                    'state' => $shippingAddr['state'] ?? null,
+                    'postcode' => $shippingAddr['postcode'] ?? null,
+                    'country' => $shippingAddr['country'],
+                    'phone' => $shippingAddr['phone'] ?? null,
+                    'email' => $shippingAddr['email'] ?? null,
+                ]);
+            }
 
             $billingAddr = $data->billingAddressArray();
             OrderAddress::create([
@@ -277,6 +334,14 @@ class OrderPlacementService
                 'phone' => $billingAddr['phone'] ?? null,
                 'email' => $billingAddr['email'] ?? null,
             ]);
+
+            // ── 10b. Record the selected pickup location ────────────────────
+            if ($pickupLocation !== null) {
+                OrderPickup::create([
+                    'order_id' => $order->id,
+                    'pickup_location_id' => $pickupLocation->id,
+                ]);
+            }
 
             // ── 11. Status history ──────────────────────────────────────────
             OrderStatusHistory::create([
@@ -334,7 +399,7 @@ class OrderPlacementService
             // ── 15. Return fresh order with relations ───────────────────────
             // Payment initiation happens post-commit in PaymentInitiationService;
             // the controller calls it after this method returns (CLAUDE.md §10).
-            return $order->fresh(['items', 'addresses', 'statusHistory']);
+            return $order->fresh(['items', 'addresses', 'statusHistory', 'pickup.location']);
         });
     }
 

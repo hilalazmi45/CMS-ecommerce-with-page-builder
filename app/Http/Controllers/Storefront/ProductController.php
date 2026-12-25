@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Storefront;
 
+use App\Domain\Addons\Models\ProductAddonGroup;
+use App\Domain\Addons\Models\ProductAddonOption;
 use App\Domain\Catalogue\Models\Product;
 use App\Domain\Catalogue\Models\ProductBrand;
 use App\Domain\Catalogue\Models\ProductCategory;
@@ -79,6 +81,33 @@ class ProductController extends Controller
             ])
             ->values();
 
+        // Add-on groups (warranty/bundle options) — only exposed when the
+        // engine is enabled; empty by default so existing pages are unaffected.
+        $addonGroups = config('commerce.addons.enabled')
+            ? $product->addonGroups()
+                ->where('is_active', true)
+                ->with(['options' => fn ($q) => $q->where('is_active', true)->where('is_available', true)->orderBy('sort_order')])
+                ->orderBy('sort_order')
+                ->get()
+                ->map(fn (ProductAddonGroup $g): array => [
+                    'id' => $g->id,
+                    'name' => $g->name,
+                    'type' => $g->type,
+                    'selection_mode' => $g->selection_mode,
+                    'is_required' => $g->is_required,
+                    'min_selections' => $g->min_selections,
+                    'max_selections' => $g->max_selections,
+                    'options' => $g->options->map(fn (ProductAddonOption $o): array => [
+                        'id' => $o->id,
+                        'label' => $o->label,
+                        'price_delta' => $o->price_delta,
+                        'is_default' => $o->is_default,
+                    ])->values()->all(),
+                ])
+                ->values()
+                ->all()
+            : [];
+
         // D8 — Open Graph / Twitter meta for the product page.
         // Prefer explicit meta_title/meta_description; fall back to product name/description.
         // For og:image, prefer the dedicated og_image, then the first product image.
@@ -94,6 +123,7 @@ class ProductController extends Controller
             'brands' => $brands,
             'reviews' => $reviews,
             'reviewSummary' => $reviewSummary,
+            'addonGroups' => $addonGroups,
             'meta' => [
                 'title' => $product->meta_title ?? $product->name,
                 'description' => $product->meta_description ?? $product->short_description ?? null,

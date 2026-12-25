@@ -17,6 +17,7 @@ use Illuminate\Support\Str;
  * @property string $ulid
  * @property int|null $user_id
  * @property string|null $session_id
+ * @property string $type
  * @property string|null $coupon_code
  * @property Carbon|null $expires_at
  * @property Carbon|null $created_at
@@ -27,7 +28,7 @@ use Illuminate\Support\Str;
 class Cart extends Model
 {
     protected $fillable = [
-        'ulid', 'user_id', 'session_id', 'coupon_code', 'expires_at',
+        'ulid', 'user_id', 'session_id', 'type', 'coupon_code', 'expires_at',
     ];
 
     protected $casts = [

@@ -51,6 +51,14 @@ class HandleInertiaRequests extends Middleware
                 'location' => $request->url(),
             ],
 
+            // Server-side commerce feature flags the storefront UI must respect.
+            // A widget's own settings (e.g. buyNow.enabled) may not be flipped
+            // on without this also being true — /buy-now 404s while the flag
+            // is off, so the button must not render as if it worked.
+            'commerce' => [
+                'buyNowEnabled' => (bool) config('commerce.buy_now.enabled'),
+            ],
+
             // A4 — Global design system tokens (palette, typography presets, spacing).
             // is_public=true so these are shared with every page (storefront + admin).
             // Lazily evaluated to avoid DB hit when the setting table is empty.

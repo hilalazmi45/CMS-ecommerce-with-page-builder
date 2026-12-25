@@ -391,20 +391,14 @@ function OrderSummary({ cart, onClear, clearing }: SummaryProps) {
             {/* Coupon code input / applied coupon display */}
             <CouponForm appliedCoupon={applied_coupon} currency={currency} />
 
-            {/* Proceed to checkout — disabled until checkout is built */}
+            {/* Proceed to checkout */}
             <div className="mt-5">
-                <button
-                    type="button"
-                    disabled
-                    className="w-full cursor-not-allowed rounded-xl bg-gray-200 px-6 py-3 text-sm font-semibold text-gray-400"
-                    aria-disabled="true"
-                    title="Checkout is coming soon"
+                <Link
+                    href={route('checkout.index')}
+                    className="block w-full rounded-xl bg-[#e60012] px-6 py-3 text-center text-sm font-semibold text-white transition-colors hover:bg-[#c5000f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e60012] focus-visible:ring-offset-2"
                 >
                     Proceed to Checkout
-                </button>
-                <p className="mt-1.5 text-center text-xs text-gray-400">
-                    Checkout coming soon.
-                </p>
+                </Link>
             </div>
 
             {/* Clear cart */}

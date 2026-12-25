@@ -875,6 +875,8 @@ Do not allow arbitrary status jumps. Centralise transitions in an order state se
 
 ### 9.10 Legacy WooCommerce feature-parity map
 
+> For the concrete, sequenced implementation roadmap cloning the **Smart Coupons** and **Local Pickup Plus** plugins, see §23.
+
 The following areas originate from common WooCommerce/plugin behaviour. Implement them as first-party Laravel domain capabilities, not as copied plugin code.
 
 #### Promotions, gift credit, URL coupons, auto-apply, BOGO, and cashback
@@ -1430,6 +1432,8 @@ Treat these as high risk and change them only with focused tests:
 ## 18. Project Reference and Roadmap
 
 The following section contains the product architecture and implementation roadmap. It must be executed under all safety and quality rules above.
+
+> A dedicated parity roadmap for the Smart Coupons and Local Pickup Plus reference plugins lives in §23.
 
 ## Project Identity
 
@@ -2329,3 +2333,183 @@ Safety requirements:
 ## 22. Final Instruction to Claude Code
 
 When uncertain, do not guess and rewrite. Inspect the repository, preserve existing behaviour, choose the smallest reversible change, add a failing test that proves the requirement, implement until it passes, run regression checks, and report exactly what happened.
+
+---
+
+## 23. WooCommerce Parity Roadmap: Smart Coupons & Local Pickup Plus
+
+### 23.0 Status and guardrails
+
+All behavioural parity described here is reimplemented as first-party Laravel domain code. Plugin internals, WordPress hooks, post-meta shapes, and licensed vendor source are never copied into the application (§0.4, §4.4).
+
+Each slice below is its own PR-sized, independently testable vertical change (§0.3). Every slice must include a database change (if required), backend validation and service logic, policy/permission enforcement, typed Inertia props, automated tests, and a documented rollback path before it is considered done.
+
+Mandatory invariants that apply to every slice in this section:
+
+- Money is always stored and calculated in integer minor units with an explicit ISO currency code (§9.1). No binary floating-point arithmetic on financial values.
+- Financial records (coupon usage, store-credit movements, order-level discount snapshots) are audited and soft-deleted only, never hard-deleted (§5.5).
+- `env()` is never called outside config files; all settings are accessed through `config()` or the approved encrypted-settings service (§4.4).
+- Store credit, gift certificates, and cashback are explicitly **deferred to slice SC-6**. No code in earlier slices should anticipate or stub these features.
+
+---
+
+### 23.1 Current-state inventory
+
+#### Coupons (exists today)
+
+Migration: `database/migrations/2026_06_26_002000_create_coupons_table.php`
+
+`Coupon` model columns: `code`, `type` (enum: `percent` | `fixed_cart` | `fixed_product` | `free_shipping`), `amount`, `min_spend`, `max_spend`, `usage_limit`, `usage_count`, `per_customer_limit`, `individual_use`, `exclude_sale_items`, `allowed_emails` (JSON), `expires_at`, `is_active`, `created_by`.
+
+Restriction pivots: `coupon_product_restrictions`, `coupon_category_restrictions` (both carry an `is_excluded` flag).
+
+Domain service: `app/Domain/Promotions/Services/CouponService.php` — provides `validateForCart()`, `calculateDiscountForLines()` (per-line engine with BOGO branch in code), atomic `redeem()` writing `CouponUsage` audit rows, and CRUD helpers.
+
+Cart integration: `app/Domain/Cart/Services/CartService.php` — `applyCoupon()` / `removeCoupon()` / `summarize()`.
+
+Order integration: `app/Domain/Orders/Services/OrderPlacementService.php::place()` — re-validates and redeems the coupon inside the DB transaction.
+
+Admin UI: `resources/js/Pages/Admin/Coupons/Index.tsx` and `resources/js/Pages/Admin/Coupons/Form.tsx`.
+
+**Confirmed missing:** URL coupons, auto-apply rules, role restriction, new-customer-only restriction, payment-method restriction, quantity restriction, `individual_use` enforcement at checkout, scheduling (`starts_at` column), bulk code generation, CSV import/export, available-coupons one-click apply on cart/checkout, send-coupon-via-email, cashback, store-credit ledger, gift certificates.
+
+#### Shipping (exists today)
+
+Migration: `database/migrations/2026_06_26_002001_create_shipping_tables.php`
+
+`ShippingZone` columns: `regions` (JSON). `ShippingZoneMethod` columns: `method_type` (enum: `flat_rate` | `free_shipping` | `local_pickup`), `cost` (minor units), `conditions` (JSON).
+
+Domain service: `app/Domain/Shipping/Services/ShippingService.php` — `availableMethods()`, `resolveMethod()`.
+
+Checkout integration: `app/Http/Controllers/Storefront/CheckoutController.php::shippingMethods()` resolves methods by address; `orders.shipping_method` column stores the method title as a plain string. `CheckoutData` value object: `app/Domain/Orders/ValueObjects/CheckoutData.php`. Request: `app/Http/Requests/Storefront/StoreCheckoutRequest.php`.
+
+**Confirmed missing entirely:** admin shipping UI and controller (none exists), pickup-location entity, business hours, holidays, appointment/time-slot picker, lead time and pickup deadline, per-product/per-category pickup availability, per-location fees, location-based tax override, geolocation distance search.
+
+---
+
+### 23.2 Smart Coupons parity map
+
+| Feature | Status | Laravel home |
+|---|---|---|
+| Discount types (percent, fixed_cart, fixed_product, free_shipping) | Exists | `Coupon` model, `CouponService::calculateDiscountForLines()` |
+| Product/category restrictions with include/exclude | Exists | `coupon_product_restrictions`, `coupon_category_restrictions` pivots |
+| Min/max spend limits | Exists | `Coupon.min_spend`, `Coupon.max_spend` |
+| Allowed-emails restriction | Exists | `Coupon.allowed_emails` JSON |
+| Global usage limit + per-customer limit | Exists | `Coupon.usage_limit`, `Coupon.per_customer_limit`, `CouponUsage` audit rows |
+| BOGO (buy-one-get-one) | Exists in code | `CouponService::calculateDiscountForLines()` BOGO branch |
+| `individual_use` enforcement at checkout | Extend | `CouponService::validateForCart()` — enforcement against other active coupons not yet wired |
+| Scheduling (`starts_at`) | Extend | Add nullable `starts_at` column to `coupons`; extend `CouponService` date-window check |
+| URL coupons (`?coupon=CODE`) | Extend | `CartController` — partially wired; needs full session-persist + storefront middleware |
+| Auto-apply rules (by product/category trigger) | Build | `app/Domain/Promotions/Services/CouponService.php`, `CartService::summarize()` |
+| Role restriction | Build | `coupon_role_restrictions` pivot; `CouponService::validateForCart()` |
+| New-customer-only restriction | Build | `Coupon.new_customers_only` flag; `CouponService` checks `Order` history for the customer |
+| Payment-method restriction | Build | `Coupon.allowed_payment_methods` JSON; validated at checkout totals step |
+| Quantity restriction (min/max line qty) | Build | `Coupon.min_quantity`, `Coupon.max_quantity`; `CouponService` per-line validation |
+| Bulk code generation | Build | `app/Domain/Promotions/Services/BulkCouponGenerator.php`; collision-safe unique codes; admin UI |
+| CSV import/export | Build | Queued import job + export controller action; `resources/js/Pages/Admin/Coupons/` |
+| Available-coupons list + one-click apply | Build | `GET /storefront/coupons/available`; `resources/js/Pages/Storefront/Cart.tsx` / `Checkout.tsx` |
+| Send-coupon-via-email | Build | `app/Domain/Promotions/Mail/CouponMail.php`; admin action in `Coupons/Show.tsx` |
+| Cashback / credit-on-purchase | Build | `app/Domain/Promotions/` — deferred to SC-6 |
+| Store-credit ledger | Build — deferred SC-6 | `app/Domain/StoreCredit/` — immutable ledger rows; balance projection |
+| Gift certificates | Build — deferred SC-6 | `app/Domain/StoreCredit/` — issued as named store-credit pools |
+
+---
+
+### 23.3 Local Pickup Plus parity map
+
+| Feature | Status | Laravel home |
+|---|---|---|
+| `local_pickup` method type in ShippingZoneMethod | Exists | `ShippingZoneMethod.method_type` |
+| Admin shipping zone + method CRUD | Build (LP-1) | `app/Http/Controllers/Admin/ShippingController.php`, `resources/js/Pages/Admin/Shipping/` |
+| PickupLocation entity (address, contact, note, price adjustment) | Build (LP-2) | `app/Domain/Shipping/Models/PickupLocation.php`, `pickup_locations` table |
+| Per-location business hours | Build (LP-4) | `pickup_location_hours` table |
+| Global and per-location holiday/closure dates | Build (LP-4) | `pickup_location_holidays` table |
+| Lead time and pickup-deadline calculation | Build (LP-4) | `PickupLocationService::earliestPickupDate()` |
+| Appointment date/time-slot picker with capacity limits | Build (LP-4) | `order_pickups` table; `resources/js/Pages/Storefront/Checkout.tsx` |
+| Checkout: pick a location when method is `local_pickup` | Build (LP-3) | `StoreCheckoutRequest`, `CheckoutData`, `OrderPlacementService`, `Checkout.tsx` |
+| Hide shipping-address fields when pickup-only | Build (LP-3) | `Checkout.tsx` conditional section rendering |
+| Per-product pickup availability (inherit / yes / no / only) | Build (LP-5) | `products.pickup_availability` enum column; `PickupLocationService` |
+| Per-category pickup availability | Build (LP-5) | `product_categories.pickup_availability` column; fallback to product, then inherit |
+| Automatic ship-vs-pickup package grouping | Build (LP-5) | `CartService::groupPackages()` |
+| Per-location price adjustment (fixed or percent) | Build (LP-6) | `pickup_locations.price_adjustment_type`, `price_adjustment_amount`; `ShippingService` |
+| Location-based tax address override | Build (LP-6) | `TaxService` receives location address when method is pickup |
+| Per-location admin notification recipients | Build (LP-6) | `pickup_locations.notification_emails` JSON; `OrderPlaced` listener |
+| Admin order column/filter for pickup | Build (LP-6) | `orders` scopes + admin Orders index |
+| Geolocation distance search | Build (LP-7) | `pickup_locations.lat`, `pickup_locations.lng`; Haversine query scope |
+| CSV import/export of locations | Build (LP-7) | Import job + export controller action |
+
+#### New data entities required
+
+The following tables and columns do not yet exist and must be introduced through additive, expand-and-contract migrations (§5.3):
+
+**`pickup_locations`** — `id`, `name`, `address_line_1`, `address_line_2`, `city`, `state`, `postcode`, `country`, `phone`, `note`, `lat` (decimal, nullable), `lng` (decimal, nullable), `price_adjustment_type` (enum: `fixed` | `percent`, nullable), `price_adjustment_amount` (integer minor units, nullable), `notification_emails` (JSON, nullable), `is_active` (boolean, default true), `created_at`, `updated_at`, `deleted_at`.
+
+**`pickup_location_hours`** — `id`, `pickup_location_id` (FK), `weekday` (tinyint 0–6), `open_time` (time), `close_time` (time).
+
+**`pickup_location_holidays`** — `id`, `pickup_location_id` (FK, nullable — null means global closure), `date` (date), `label` (string, nullable).
+
+**`order_pickups`** — `id`, `order_id` (FK), `pickup_location_id` (FK), `appointment_date` (date, nullable), `appointment_slot` (string, nullable), `capacity_slot_key` (string, nullable — composite of location+date+slot for capacity tracking), `created_at`, `updated_at`.
+
+**Products — pickup availability column**: `products.pickup_availability` enum (`inherit` | `yes` | `no` | `only`), default `inherit`.
+
+**Product categories — pickup availability column**: `product_categories.pickup_availability` enum (`inherit` | `yes` | `no` | `only`), default `inherit`.
+
+---
+
+### 23.4 Implementation slices (sequenced)
+
+Local Pickup (LP-*) and Smart Coupons (SC-*) slices are implemented first. Store credit and gift certificates (SC-6) are explicitly deferred until commerce and checkout are stable.
+
+**Local Pickup slices**
+
+- **LP-1 Admin Shipping UI** — CRUD for `ShippingZone` and `ShippingZoneMethod` (no admin controller or pages exist today). Deliverables: `app/Http/Controllers/Admin/ShippingController.php`, Form Requests, policy, `resources/js/Pages/Admin/Shipping/Index.tsx` and `Form.tsx`, route additions to `routes/admin.php`, feature tests. Pure additive; no existing routes changed.
+- **LP-2 PickupLocation entity + admin CRUD** — `pickup_locations` migration, `PickupLocation` model, `PickupLocationService` (create/update/delete/list), admin pages `resources/js/Pages/Admin/Shipping/Locations/`, policy, tests.
+- **LP-3 Checkout pickup selection** — When the chosen shipping method is `local_pickup`, the checkout form replaces the shipping-address section with a location picker. Persist selection to `order_pickups`. Extend `CheckoutData` VO, `StoreCheckoutRequest`, `OrderPlacementService::place()`, and `Checkout.tsx`. Feature tests covering pickup-only cart, mixed cart, and address-required validation.
+- **LP-4 Business hours, holidays, lead time, and appointment slots** — `pickup_location_hours` and `pickup_location_holidays` migrations, `PickupLocationService::availableSlots()` (pure, testable), capacity tracking via `order_pickups.capacity_slot_key` unique constraint, appointment date/time picker in `Checkout.tsx`. Unit tests for slot calculation including holidays, timezone handling, and capacity exhaustion.
+- **LP-5 Per-product/per-category pickup availability** — Additive nullable enum columns on `products` and `product_categories`. `CartService::groupPackages()` splits lines into ship vs pickup groups. `PickupLocationService` filters locations by product/category eligibility. Tests for inherit chain, mixed-cart grouping, and all-pickup-only carts.
+- **LP-6 Location-based tax, per-location fees, notification recipients, and admin order filtering** — `ShippingService` applies `price_adjustment` from the chosen location. `TaxService::calculate()` accepts an override address (the pickup location address) when method is pickup. `OrderPlaced` listener dispatches notification to `pickup_locations.notification_emails`. Admin orders index gains a pickup-location filter scope.
+- **LP-7 Geolocation distance search + CSV import/export** — Haversine query scope on `PickupLocation`. Storefront location picker can sort by distance (browser Geolocation API, guarded for SSR per §8.1). CSV import job (resumable, chunked, idempotent) and export controller action.
+
+**Smart Coupons slices**
+
+- **SC-1 Advanced restrictions and scheduling** — Add nullable columns: `starts_at`, `new_customers_only` (boolean), `min_quantity`, `max_quantity`, `allowed_payment_methods` (JSON). Add `coupon_role_restrictions` pivot table. Extend `CouponService::validateForCart()` to enforce all new rules. Enforce `individual_use` against other applied coupons. Extend admin `Form.tsx`. Backward-compatible: all new columns nullable with no effect when null. Unit tests for each restriction; feature tests for checkout enforcement.
+- **SC-2 URL coupons + auto-apply rules** — Storefront middleware or `CartController` reads `?coupon=CODE`, persists to session, and applies via the existing `CartService::applyCoupon()` path (same server-side eligibility rules as manual codes). Auto-apply: `CartService::summarize()` queries `Coupon` records with trigger rules (product/category in cart) and applies eligible ones. Tests for URL persistence across page loads, auto-apply on cart change, and removal when trigger disappears.
+- **SC-3 Bulk generation + CSV import/export** — `app/Domain/Promotions/Services/BulkCouponGenerator.php` generates codes with a configurable prefix/suffix/pattern using collision-safe unique checks (database unique constraint + retry loop, max attempts). Queued import job (chunked `chunkById`, resumable). Export controller action. Admin UI in `Coupons/Index.tsx`. Tests for collision handling and idempotent re-import.
+- **SC-4 Available-coupons list + one-click apply** — `GET /storefront/coupons/available` returns coupons eligible for the current cart and authenticated customer. `Cart.tsx` and `Checkout.tsx` display the list with an apply button. Returns structured failure reasons for ineligible coupons (expired, usage exhausted, not eligible for cart contents, etc.).
+- **SC-5 Send-coupon-via-email** — `app/Domain/Promotions/Mail/CouponMail.php` mailable; queued, idempotent (claim a `coupon_email_dispatch` record before send to prevent duplicates). Admin action on `Coupons/Show.tsx` with recipient email input and preview. Tests for duplicate-send prevention and queue failure handling.
+- **SC-6 (DEFERRED) Store-credit ledger + gift certificates + cashback** — Immutable ledger rows in `app/Domain/StoreCredit/`, balance projection query, gift certificate issuance, cashback credit-on-purchase. Full financial-audit treatment per §9.1 and §9.10. This slice is not started until LP-* and SC-1 through SC-5 are complete and the checkout totals pipeline is stable.
+
+---
+
+### 23.5 Per-slice contract
+
+Every slice in §23.4 must be delivered with the following artefacts before it is considered done (see §14):
+
+**Schema changes** follow the expand-and-contract strategy (§5.3): add nullable columns or new tables first; never drop or rename a live column in the same deployment that stops writing the old value. Each migration must have a safe `down()`.
+
+**Services and policies** must be registered in the service container or policy map. New admin routes must be covered by a policy `authorize()` in the Form Request and a feature test verifying that unauthenticated and unauthorised requests are denied.
+
+**Typed Inertia props** must be declared in a resource/transformer layer; Eloquent models are never passed raw to the frontend. New props must be typed in `resources/js/types/`.
+
+**Tests** must include: unit tests for pure service/calculation logic, feature tests for the HTTP layer (happy path, validation failure, unauthenticated, unauthorised), and concurrency tests for shared-resource operations (coupon usage limits, appointment-slot capacity). Time-sensitive tests must freeze time.
+
+**Rollback** for each slice: drop the additive column(s)/table(s) via the migration `down()`; any production path exposed before the slice is complete must be behind a feature flag defaulting to the current stable behaviour (§3.3).
+
+---
+
+### 23.6 Key file locations addendum
+
+The following entries extend the table in §18 (Key File Locations):
+
+| Concern | Path |
+|---|---|
+| ShippingService | `app/Domain/Shipping/Services/ShippingService.php` |
+| PickupLocation model (planned — LP-2) | `app/Domain/Shipping/Models/PickupLocation.php` |
+| PickupLocationService (planned — LP-2) | `app/Domain/Shipping/Services/PickupLocationService.php` |
+| Admin Shipping pages (planned — LP-1) | `resources/js/Pages/Admin/Shipping/` |
+| Admin Shipping controller (planned — LP-1) | `app/Http/Controllers/Admin/ShippingController.php` |
+| CouponService | `app/Domain/Promotions/Services/CouponService.php` |
+| BulkCouponGenerator (planned — SC-3) | `app/Domain/Promotions/Services/BulkCouponGenerator.php` |
+| CouponMail (planned — SC-5) | `app/Domain/Promotions/Mail/CouponMail.php` |
+| StoreCredit domain (deferred — SC-6) | `app/Domain/StoreCredit/` |
+| Admin Coupons pages | `resources/js/Pages/Admin/Coupons/` |

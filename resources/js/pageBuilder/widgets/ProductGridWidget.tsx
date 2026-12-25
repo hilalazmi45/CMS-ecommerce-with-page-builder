@@ -2,13 +2,19 @@ import { registerWidget } from '../registry';
 import type { WidgetDefinition, WidgetEditorProps, WidgetPreviewProps, WidgetSettingsPanelProps } from '../types';
 import { useStorefront } from '../render/StorefrontContext';
 import { responsiveGrid } from '../render/gridStyle';
-import { ProductCard } from './ProductCardWidget';
+import { ProductCard, ProductCarousel } from './ProductCardWidget';
 
 function Preview({ component }: WidgetPreviewProps) {
-    const { columns = '4', limit = '8', source = 'latest' } = component.settings as Record<string, string>;
+    const {
+        columns = '4',
+        limit = '8',
+        source = 'latest',
+        layout = 'grid',
+    } = component.settings as Record<string, string>;
     const { products } = useStorefront();
+    const cols = parseInt(columns) || 4;
     const count = Math.min(parseInt(limit) || 8, 12);
-    const { className, css } = responsiveGrid(component.id, parseInt(columns) || 4, '16px', { tabletMax: 3, mobileMax: 2 });
+    const { className, css } = responsiveGrid(component.id, cols, '16px', { tabletMax: 3, mobileMax: 2 });
 
     if (products.length > 0) {
         const isOnSale = (p: (typeof products)[number]) =>
@@ -25,6 +31,11 @@ function Preview({ component }: WidgetPreviewProps) {
         if (pool.length === 0) pool = products;
 
         const displayed = pool.slice(0, count);
+
+        if (layout === 'carousel') {
+            return <ProductCarousel id={component.id} products={displayed} columns={cols} />;
+        }
+
         return (
             <>
                 <style>{css}</style>
@@ -43,7 +54,7 @@ function Preview({ component }: WidgetPreviewProps) {
             <style>{css}</style>
             <div className={className}>
                 {Array.from({ length: count }).map((_, i) => (
-                    <div key={i} className="rounded-lg border border-gray-100 p-2">
+                    <div key={i} className="p-1">
                         <div className="mb-2 aspect-square w-full rounded bg-gray-100" />
                         <div className="h-3 w-3/4 rounded bg-gray-200" />
                         <div className="mt-1 h-3 w-1/3 rounded bg-blue-200" />
@@ -69,6 +80,17 @@ function SettingsPanel({ component, onChange, onStyleChange: _onStyleChange }: W
     const s = component.settings as Record<string, string>;
     return (
         <div className="space-y-3 p-3">
+            <div>
+                <label className="block text-xs font-medium text-gray-600">Layout</label>
+                <select
+                    value={s.layout ?? 'grid'}
+                    onChange={(e) => onChange({ ...s, layout: e.target.value })}
+                    className="mt-1 w-full rounded border border-gray-300 px-2 py-1 text-sm"
+                >
+                    <option value="grid">Grid</option>
+                    <option value="carousel">Carousel</option>
+                </select>
+            </div>
             <div>
                 <label className="block text-xs font-medium text-gray-600">Source</label>
                 <select
@@ -128,7 +150,7 @@ const def: WidgetDefinition = {
     label: 'Product Grid',
     icon: '🛍',
     hasChildren: false,
-    defaultSettings: { source: 'latest', columns: '4', limit: '8', categorySlug: '' },
+    defaultSettings: { layout: 'grid', source: 'latest', columns: '4', limit: '8', categorySlug: '' },
     defaultStyles: { desktop: {} },
     EditorComponent: Editor,
     PreviewComponent: Preview,

@@ -7,10 +7,10 @@ import type {
 } from '../types';
 import { useStorefront } from '../render/StorefrontContext';
 import { responsiveGrid } from '../render/gridStyle';
-import { ProductCard } from './ProductCardWidget';
+import { ProductCard, ProductCarousel } from './ProductCardWidget';
 
 function Preview({ component }: WidgetPreviewProps) {
-    const { columns = '4', limit = '4' } = component.settings as Record<string, string>;
+    const { columns = '4', limit = '4', layout = 'carousel' } = component.settings as Record<string, string>;
     const { products, currentProduct } = useStorefront();
     const cols = parseInt(columns) || 4;
     const count = Math.min(parseInt(limit) || 4, 12);
@@ -24,12 +24,18 @@ function Preview({ component }: WidgetPreviewProps) {
         return (
             <div>
                 <h3 className="mb-4 text-lg font-bold text-gray-800">Related Products</h3>
-                <style>{css}</style>
-                <div className={className}>
-                    {related.map((product) => (
-                        <ProductCard key={product.id} product={product} />
-                    ))}
-                </div>
+                {layout === 'carousel' ? (
+                    <ProductCarousel id={component.id} products={related} columns={cols} />
+                ) : (
+                    <>
+                        <style>{css}</style>
+                        <div className={className}>
+                            {related.map((product) => (
+                                <ProductCard key={product.id} product={product} />
+                            ))}
+                        </div>
+                    </>
+                )}
             </div>
         );
     }
@@ -67,6 +73,17 @@ function SettingsPanel({ component, onChange, onStyleChange: _onStyleChange }: W
     const s = component.settings as Record<string, string>;
     return (
         <div className="space-y-3 p-3">
+            <div>
+                <label className="block text-xs font-medium text-gray-600">Layout</label>
+                <select
+                    value={s.layout ?? 'carousel'}
+                    onChange={(e) => onChange({ ...s, layout: e.target.value })}
+                    className="mt-1 w-full rounded border border-gray-300 px-2 py-1 text-sm"
+                >
+                    <option value="carousel">Carousel</option>
+                    <option value="grid">Grid</option>
+                </select>
+            </div>
             <div className="grid grid-cols-2 gap-2">
                 <div>
                     <label className="block text-xs font-medium text-gray-600">Columns</label>
@@ -101,7 +118,7 @@ const def: WidgetDefinition = {
     label: 'Related Products',
     icon: '🔗',
     hasChildren: false,
-    defaultSettings: { columns: '4', limit: '4' },
+    defaultSettings: { layout: 'carousel', columns: '4', limit: '4' },
     defaultStyles: { desktop: {} },
     EditorComponent: Editor,
     PreviewComponent: Preview,

@@ -262,19 +262,14 @@ export default function MiniCartDrawer() {
                         >
                             View Cart
                         </Link>
-                        <button
-                            type="button"
-                            disabled
-                            className="flex cursor-not-allowed items-center justify-center rounded-lg bg-gray-200 px-4 py-2.5 text-sm font-medium text-gray-400"
-                            title="Checkout coming soon"
-                            aria-disabled="true"
+                        <Link
+                            href={route('checkout.index')}
+                            onClick={close}
+                            className="flex items-center justify-center rounded-lg bg-[#e60012] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#c5000f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e60012]"
                         >
                             Checkout
-                        </button>
+                        </Link>
                     </div>
-                    <p className="text-center text-xs text-gray-400">
-                        Checkout is coming soon.
-                    </p>
                 </div>
             </div>
         </>

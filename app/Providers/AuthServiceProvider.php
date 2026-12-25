@@ -10,6 +10,8 @@ use App\Domain\Cms\Models\CmsPage;
 use App\Domain\Media\Models\Media;
 use App\Domain\Orders\Models\Order;
 use App\Domain\Promotions\Models\Coupon;
+use App\Domain\Shipping\Models\PickupLocation;
+use App\Domain\Shipping\Models\ShippingZone;
 use App\Models\Role;
 use App\Models\Setting;
 use App\Models\User;
@@ -17,9 +19,11 @@ use App\Policies\CmsPagePolicy;
 use App\Policies\CouponPolicy;
 use App\Policies\MediaPolicy;
 use App\Policies\OrderPolicy;
+use App\Policies\PickupLocationPolicy;
 use App\Policies\ProductPolicy;
 use App\Policies\RolePolicy;
 use App\Policies\SettingPolicy;
+use App\Policies\ShippingZonePolicy;
 use App\Policies\UserPolicy;
 use App\Services\RBACService;
 use Illuminate\Support\Facades\Gate;
@@ -38,6 +42,8 @@ class AuthServiceProvider extends ServiceProvider
         Order::class => OrderPolicy::class,
         Coupon::class => CouponPolicy::class,
         CmsPage::class => CmsPagePolicy::class,
+        ShippingZone::class => ShippingZonePolicy::class,
+        PickupLocation::class => PickupLocationPolicy::class,
     ];
 
     public function register(): void
