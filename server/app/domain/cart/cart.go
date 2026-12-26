@@ -31,8 +31,8 @@ type Cart struct {
 	SessionID  *string
 	Type       string
 	CouponCode *string
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
+	CreatedAt  support.Time
+	UpdatedAt  support.Time
 	Items      []Item `gorm:"foreignKey:CartID"`
 }
 
@@ -47,8 +47,8 @@ type Item struct {
 	AddonConfig      support.JSON
 	AddonFingerprint string
 	AddonPriceDelta  int64
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
+	CreatedAt        support.Time
+	UpdatedAt        support.Time
 	Product          *catalogue.Product   `gorm:"foreignKey:ProductID"`
 	Variation        *catalogue.Variation `gorm:"foreignKey:VariationID"`
 }

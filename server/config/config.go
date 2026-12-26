@@ -10,6 +10,7 @@ import (
 	"github.com/goravel/framework/support/path"
 	ginfacades "github.com/goravel/gin/facades"
 	mysqlfacades "github.com/goravel/mysql/facades"
+	sqlitefacades "github.com/goravel/sqlite/facades"
 
 	"visual-commerce/app/support"
 )
@@ -63,6 +64,14 @@ func Boot() {
 		"bcrypt": map[string]any{"rounds": config.Env("BCRYPT_ROUNDS", 12)},
 	})
 
+	config.Add("auth", map[string]any{
+		// Minutes a password reset link works, and seconds before another is sent.
+		"reset_expire":   60,
+		"reset_throttle": 60,
+		// Minutes a "remember me" cookie lasts: 400 days, as in Laravel.
+		"remember_lifetime": 576000,
+	})
+
 	config.Add("cache", map[string]any{
 		"default": "memory",
 		"stores":  map[string]any{"memory": map[string]any{"driver": "memory"}},
@@ -78,6 +87,11 @@ func Boot() {
 				"charset":  "utf8mb4",
 				"via":      func() (driver.Driver, error) { return mysqlfacades.Mysql("mysql") },
 			},
+			"sqlite": map[string]any{
+				"dsn":      sqliteDSN(),
+				"database": env("DB_DATABASE", "../database/database.sqlite"),
+				"via":      func() (driver.Driver, error) { return sqlitefacades.Sqlite("sqlite") },
+			},
 		},
 		"pool": map[string]any{
 			"max_idle_conns":    config.Env("DB_MAX_IDLE_CONNS", 25),
@@ -89,8 +103,25 @@ func Boot() {
 		"migrations":     map[string]any{"table": "migrations"},
 	})
 
+	config.Add("mail", map[string]any{
+		"mailer":   env("MAIL_MAILER", "log"),
+		"host":     env("MAIL_HOST", "127.0.0.1"),
+		"port":     config.Env("MAIL_PORT", 2525),
+		"username": env("MAIL_USERNAME", ""),
+		"password": env("MAIL_PASSWORD", ""),
+		"from": map[string]any{
+			"address": env("MAIL_FROM_ADDRESS", "hello@example.com"),
+			"name":    env("MAIL_FROM_NAME", env("APP_NAME", "Laravel")),
+		},
+	})
+
+	config.Add("queue", map[string]any{
+		"default":     "sync",
+		"connections": map[string]any{"sync": map[string]any{"driver": "sync"}},
+	})
+
 	config.Add("session", map[string]any{
-		"default": "database",
+		"default": env("SESSION_DRIVER", "database"),
 		"drivers": map[string]any{
 			"database": map[string]any{
 				"driver": "custom",
@@ -118,6 +149,12 @@ func Boot() {
 		"ssr_url":         env("INERTIA_SSR_URL", "http://127.0.0.1:13714") + "/render",
 		"ssr_timeout_ms":  config.Env("INERTIA_SSR_TIMEOUT_MS", 1500),
 		"ssr_concurrency": config.Env("INERTIA_SSR_CONCURRENCY", 32),
+	})
+
+	config.Add("seeder", map[string]any{
+		"admin_name":     env("SUPER_ADMIN_NAME", "Super Admin"),
+		"admin_email":    env("SUPER_ADMIN_EMAIL", ""),
+		"admin_password": env("SUPER_ADMIN_PASSWORD", ""),
 	})
 
 	config.Add("commerce", map[string]any{
@@ -152,4 +189,15 @@ func mysqlDSN() string {
 
 	return env("DB_USERNAME", "root") + ":" + env("DB_PASSWORD", "") + "@" + address + "/" +
 		env("DB_DATABASE", "laravel") + "?" + options.Encode()
+}
+
+// sqliteDSN enforces foreign keys, as Laravel does, and lets readers continue
+// while one connection writes.
+func sqliteDSN() string {
+	options := url.Values{
+		"_pragma": {"foreign_keys(1)", "busy_timeout(10000)", "journal_mode(wal)"},
+		"_txlock": {"immediate"},
+	}
+
+	return "file:" + env("DB_DATABASE", "../database/database.sqlite") + "?" + options.Encode()
 }
