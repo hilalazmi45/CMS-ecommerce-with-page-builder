@@ -16,6 +16,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Minus, Plus, Trash2, ShoppingBag, ArrowLeft, X, Tag } from 'lucide-react';
+import AddonLines from '@/Components/Storefront/AddonLines';
 import StorefrontLayout from '@/Layouts/StorefrontLayout';
 import type { AppliedCoupon, CartItemSummary, CartSummary, Flash, PageProps } from '@/types';
 import { formatMoney } from '@/utils/money';
@@ -178,6 +179,7 @@ function CartLine({ item, currency, processingId, onUpdate, onRemove }: CartLine
                         SKU: {item.sku}
                     </p>
                 )}
+                <AddonLines addons={item.addons} currency={currency} />
                 <p className="mt-1 text-sm text-gray-500">
                     {formatMoney(item.unit_price, currency)}{' '}
                     <span className="text-gray-400">each</span>

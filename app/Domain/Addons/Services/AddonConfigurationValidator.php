@@ -43,7 +43,7 @@ class AddonConfigurationValidator
         $selectedByGroup = [];
         $selections = [];
 
-        foreach (array_unique($optionIds) as $optionId) {
+        foreach (array_unique(array_map(intval(...), $optionIds)) as $optionId) {
             if (! isset($byOptionId[$optionId])) {
                 throw AddonValidationException::unknownOption($optionId);
             }
@@ -54,13 +54,8 @@ class AddonConfigurationValidator
                 throw AddonValidationException::optionUnavailable($optionId);
             }
 
-            // A bundle option whose linked product is no longer active is
-            // silently dropped rather than blocking the whole selection.
-            if ($option->linked_product_id !== null) {
-                $linked = $option->linkedProduct;
-                if ($linked === null || $linked->status !== 'active') {
-                    continue;
-                }
+            if ($option->linked_product_id !== null && $option->linkedProduct?->status !== 'active') {
+                throw AddonValidationException::optionUnavailable($optionId);
             }
 
             $selectedByGroup[$group->id][] = $option;

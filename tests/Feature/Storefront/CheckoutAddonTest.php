@@ -220,3 +220,39 @@ it('rolls back the entire order when the add-on engine is disabled but stale car
     $response->assertSessionHas('error');
     expect(Order::count())->toBe(0);
 });
+
+it('sells at the base price and asks for no add-ons while the engine is off', function () {
+    config(['commerce.addons.enabled' => true]);
+
+    $product = checkoutAddonProduct();
+    $group = checkoutAddonGroup($product, ['is_required' => true]);
+    [, $method] = checkoutAddonShipping();
+    [, $token] = addToCartAsGuest($product, [checkoutAddonOption($group)->id]);
+
+    config(['commerce.addons.enabled' => false]);
+
+    $this->withSession(['cart_token' => $token])
+        ->post(route('checkout.store'), checkoutAddonPayload($method->id))
+        ->assertSessionMissing('error');
+
+    $order = Order::sole();
+    expect($order->subtotal)->toBe(100000)
+        ->and($order->items->sole()->addon_config)->toBe([]);
+});
+
+it('shows the chosen add-ons on the confirmation page without internal ids', function () {
+    config(['commerce.addons.enabled' => true]);
+
+    $product = checkoutAddonProduct();
+    $option = checkoutAddonOption(checkoutAddonGroup($product));
+    [, $method] = checkoutAddonShipping();
+    [, $token] = addToCartAsGuest($product, [$option->id]);
+
+    $this->withSession(['cart_token' => $token])
+        ->post(route('checkout.store'), checkoutAddonPayload($method->id));
+
+    $this->get(route('checkout.confirmation', ['order' => Order::sole()->ulid]))
+        ->assertInertia(fn ($page) => $page->where('order.items.0.addons', [
+            ['group_name' => 'Warranty', 'option_label' => '2-Year Extended', 'price_delta' => 9900],
+        ]));
+});

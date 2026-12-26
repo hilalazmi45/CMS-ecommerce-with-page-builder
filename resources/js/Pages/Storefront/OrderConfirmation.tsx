@@ -20,6 +20,7 @@ import {
     CreditCard,
     MessageSquare,
 } from 'lucide-react';
+import AddonLines from '@/Components/Storefront/AddonLines';
 import StorefrontLayout from '@/Layouts/StorefrontLayout';
 import { formatMoney } from '@/utils/money';
 import type {
@@ -239,6 +240,7 @@ export default function OrderConfirmation({
                                             SKU: {item.sku}
                                         </p>
                                     )}
+                                    <AddonLines addons={item.addons} currency={order.currency} />
                                     {Object.entries(item.meta).length > 0 && (
                                         <dl className="mt-1 space-y-0.5">
                                             {Object.entries(item.meta).map(

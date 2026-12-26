@@ -189,6 +189,10 @@ export interface ShippingMethod {
     /** Cost in integer minor units. */
     cost: number;
     is_free: boolean;
+    /** Tax the server would charge for this address, in integer minor units. */
+    tax_total: number;
+    /** Order total with this method, including tax and discounts, in integer minor units. */
+    order_total: number;
 }
 
 export interface OrderConfirmationItem {
@@ -200,6 +204,7 @@ export interface OrderConfirmationItem {
     /** Integer minor units. */
     total: number;
     meta: Record<string, string>;
+    addons: CartItemAddon[];
 }
 
 export interface OrderConfirmationAddress {
@@ -287,6 +292,7 @@ export interface AccountOrderItem {
     /** Integer minor units. */
     total: number;
     meta: Record<string, string>;
+    addons: CartItemAddon[];
 }
 
 /** Address line within an order. Reuses OrderConfirmationAddress shape. */
@@ -325,6 +331,7 @@ export interface AccountOrderDetail {
     created_at: string;
     items: AccountOrderItem[];
     addresses: AccountOrderAddress[];
+    pickup: OrderConfirmationPickup | null;
     timeline: AccountStatusTimelineEntry[];
 }
 

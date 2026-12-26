@@ -13,10 +13,12 @@ use App\Domain\Orders\Models\Order;
 use App\Domain\Orders\Models\OrderAddress;
 use App\Domain\Orders\Models\OrderItem;
 use App\Domain\Orders\Services\OrderPlacementService;
+use App\Domain\Orders\Services\TaxService;
 use App\Domain\Orders\ValueObjects\CheckoutData;
 use App\Domain\Payments\Exceptions\PaymentException;
 use App\Domain\Payments\Services\PaymentInitiationService;
 use App\Domain\Payments\ValueObjects\PaymentAttemptData;
+use App\Domain\Pricing\ValueObjects\Money;
 use App\Domain\Promotions\Exceptions\CouponException;
 use App\Domain\Shared\Idempotency\IdempotencyConflictException;
 use App\Domain\Shared\Idempotency\IdempotencyService;
@@ -42,6 +44,7 @@ class CheckoutController extends Controller
         private readonly ShippingService $shippingService,
         private readonly PaymentInitiationService $paymentInitiationService,
         private readonly PickupLocationService $pickupLocationService,
+        private readonly TaxService $taxService,
     ) {}
 
     /**
@@ -53,10 +56,15 @@ class CheckoutController extends Controller
      */
     public function index(Request $request): Response|RedirectResponse
     {
+        $isExpress = $request->boolean('express');
         $cart = $this->resolveCheckoutCart($request);
 
         if ($cart === null || $cart->items()->count() === 0) {
-            return redirect()->route('cart.index');
+            $redirect = redirect()->route('cart.index');
+
+            return $isExpress
+                ? $redirect->with('error', 'Your Buy Now session has ended. Please choose the product again.')
+                : $redirect;
         }
 
         $cartSummary = $this->cartService->summarize($cart, $request->user());
@@ -69,6 +77,7 @@ class CheckoutController extends Controller
             'cart' => $cartSummary,
             'shippingMethods' => $shippingMethods,
             'idempotencyKey' => Str::ulid()->toString(),
+            'express' => $isExpress,
         ]);
     }
 
@@ -81,7 +90,7 @@ class CheckoutController extends Controller
      */
     public function store(StoreCheckoutRequest $request): RedirectResponse|\Symfony\Component\HttpFoundation\Response
     {
-        $isExpress = $this->isExpressCheckout($request);
+        $isExpress = $request->boolean('express');
         $cart = $this->resolveCheckoutCart($request);
 
         if ($cart === null || $cart->items()->count() === 0) {
@@ -100,7 +109,7 @@ class CheckoutController extends Controller
             'billing_same_as_shipping',
             'billing_first_name', 'billing_last_name', 'billing_address_1',
             'billing_city', 'billing_country',
-            'shipping_method_id', 'payment_method', 'customer_note',
+            'shipping_method_id', 'pickup_location_id', 'payment_method', 'customer_note',
         ]);
 
         // Express checkout has no persistent cart identity to key off of the
@@ -175,10 +184,8 @@ class CheckoutController extends Controller
         // without being authenticated (guest checkout support).
         $request->session()->push('recent_orders', $orderUlid);
 
-        // Leave express mode so the shopper returns to normal browsing/shopping
-        // afterwards. Safe to call on an idempotent replay too.
         if ($isExpress) {
-            $request->session()->forget(['checkout_mode', 'express_cart_token']);
+            $request->session()->forget('express_cart_token');
         }
 
         // For redirect gateways (Billplz, PayPal), send the customer to the
@@ -193,7 +200,8 @@ class CheckoutController extends Controller
     }
 
     /**
-     * Return available shipping methods for the given address and current cart subtotal.
+     * Return available shipping methods for the given address and current cart
+     * subtotal, each with the tax and order total the server would charge.
      *
      * Used by the checkout UI when the shipping address changes (AJAX-style
      * Inertia or plain JSON).
@@ -203,21 +211,27 @@ class CheckoutController extends Controller
         $validated = $request->validate([
             'country' => ['required', 'string', 'size:2'],
             'state' => ['nullable', 'string', 'max:191'],
+            'postcode' => ['nullable', 'string', 'max:20'],
+            'express' => ['boolean'],
         ]);
 
         $cart = $this->resolveCheckoutCart($request);
-        $subtotalMinor = 0;
-
-        if ($cart !== null) {
-            $summary = $this->cartService->summarize($cart, $request->user());
-            $subtotalMinor = (int) $summary['totals']['subtotal'];
-        }
+        $summary = $this->cartService->summarize($cart, $request->user());
 
         $methods = $this->shippingService->availableMethods(
             $validated['country'],
             $validated['state'] ?? null,
-            $subtotalMinor,
+            $summary['totals']['subtotal'],
         );
+
+        // The cart total has no shipping or tax yet: it is the discounted subtotal.
+        $taxableBase = Money::of($summary['totals']['total'], $summary['currency']);
+        $tax = $this->taxService->calculate(
+            $taxableBase,
+            $validated['country'],
+            $validated['state'] ?? null,
+            $validated['postcode'] ?? null,
+        )->total;
 
         return response()->json(
             $methods->values()->map(fn ($m) => [
@@ -226,6 +240,8 @@ class CheckoutController extends Controller
                 'method_type' => $m->method_type,
                 'cost' => $m->cost,
                 'is_free' => $m->isFree(),
+                'tax_total' => $tax->minor,
+                'order_total' => $taxableBase->minor + $m->cost + $tax->minor,
             ])->all()
         );
     }
@@ -301,6 +317,7 @@ class CheckoutController extends Controller
                     'unit_price' => $i->unit_price,
                     'total' => $i->total,
                     'meta' => $i->meta,
+                    'addons' => $i->addonRows(),
                 ])->all(),
                 'addresses' => $order->addresses->map(fn (OrderAddress $a): array => [
                     'type' => $a->type,
@@ -316,16 +333,7 @@ class CheckoutController extends Controller
                     'phone' => $a->phone,
                     'email' => $a->email,
                 ])->all(),
-                'pickup' => $order->pickup !== null ? [
-                    'name' => $order->pickup->location->name,
-                    'address_line_1' => $order->pickup->location->address_line_1,
-                    'address_line_2' => $order->pickup->location->address_line_2,
-                    'city' => $order->pickup->location->city,
-                    'state' => $order->pickup->location->state,
-                    'postcode' => $order->pickup->location->postcode,
-                    'country' => $order->pickup->location->country,
-                    'phone' => $order->pickup->location->phone,
-                ] : null,
+                'pickup' => $order->pickup?->toCustomerArray(),
             ],
         ]);
     }
@@ -349,32 +357,19 @@ class CheckoutController extends Controller
     }
 
     /**
-     * Resolve the cart to check out — the isolated express cart when the
-     * shopper arrived via Buy Now, otherwise the standard shopping cart.
-     *
-     * Falls back to the standard cart if express mode is flagged but no
-     * express cart with items exists (e.g. session state outlived the cart),
-     * rather than dead-ending the request.
+     * Resolve the cart to check out: the isolated Buy Now cart when this
+     * request carries the express flag, otherwise the standard shopping cart.
+     * Never falls back between the two, so nobody pays for the wrong items.
      */
     private function resolveCheckoutCart(Request $request): ?Cart
     {
-        if ($this->isExpressCheckout($request)) {
-            $expressToken = $request->session()->get('express_cart_token');
-
-            if ($expressToken !== null) {
-                $expressCart = $this->cartService->resolveExpress($request->user(), (string) $expressToken, false);
-
-                if ($expressCart !== null && $expressCart->items()->count() > 0) {
-                    return $expressCart;
-                }
-            }
+        if (! $request->boolean('express')) {
+            return $this->currentCart($request);
         }
 
-        return $this->currentCart($request);
-    }
-
-    private function isExpressCheckout(Request $request): bool
-    {
-        return $request->session()->get('checkout_mode') === 'express';
+        return $this->cartService->resolveExpress(
+            $request->user(),
+            $request->session()->get('express_cart_token'),
+        );
     }
 }

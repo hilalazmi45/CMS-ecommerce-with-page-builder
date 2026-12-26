@@ -303,3 +303,22 @@ it('admin with shipping.update can delete a method', function () {
     $this->assertModelMissing($method);
     $this->assertModelExists($zone);
 });
+
+it('accepts full state names as zone regions', function () {
+    $admin = shippingAdminWithPermissions('shipping.create', 'shipping.update');
+    $regions = ['MY:KUALA LUMPUR', 'MY:NEGERI SEMBILAN', 'MY:WILAYAH PERSEKUTUAN PUTRAJAYA'];
+
+    $this->actingAs($admin)
+        ->post(route('admin.shipping-zones.store'), ['name' => 'States', 'regions' => $regions])
+        ->assertSessionHasNoErrors();
+
+    $zone = ShippingZone::sole();
+    expect($zone->regions)->toBe($regions);
+
+    $this->actingAs($admin)
+        ->patch(route('admin.shipping-zones.update', $zone), ['name' => 'States', 'regions' => ['MY:PULAU PINANG']])
+        ->assertSessionHasNoErrors();
+    $this->actingAs($admin)
+        ->patch(route('admin.shipping-zones.update', $zone), ['name' => 'States', 'regions' => ['MY:<b>']])
+        ->assertSessionHasErrors('regions.0');
+});

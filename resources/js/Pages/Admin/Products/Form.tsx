@@ -2,6 +2,7 @@ import AdminLayout from '@/Layouts/AdminLayout';
 import { useForm } from '@inertiajs/react';
 import { Minus, Plus, Save, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { errorsFor } from '@/utils/formErrors';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -188,6 +189,43 @@ function makeBlankAddonGroup(): AddonGroupRow {
     };
 }
 
+function toVariationRows(product?: Product): VariationRow[] {
+    return (product?.variations ?? []).map((v) => ({
+        ulid: v.ulid,
+        attribute_values: v.attribute_values ?? {},
+        regular_price: v.regular_price,
+        sale_price: v.sale_price ?? '',
+        sku: v.sku ?? '',
+        stock_quantity: v.stock_quantity ?? '',
+        manage_stock: v.manage_stock,
+        is_active: v.is_active,
+    }));
+}
+
+function toAddonGroupRows(product?: Product): AddonGroupRow[] {
+    return (product?.addon_groups ?? []).map((g) => ({
+        ulid: g.ulid,
+        name: g.name,
+        type: g.type,
+        selection_mode: g.selection_mode,
+        is_required: g.is_required,
+        min_selections: g.min_selections ?? '',
+        max_selections: g.max_selections ?? '',
+        is_active: g.is_active,
+        options: g.options.map((o) => ({
+            ulid: o.ulid,
+            label: o.label,
+            sku: o.sku ?? '',
+            price_delta: o.price_delta,
+            linked_product_id: o.linked_product_id ?? '',
+            is_default: o.is_default,
+            manage_availability: o.manage_availability,
+            is_available: o.is_available,
+            is_active: o.is_active,
+        })),
+    }));
+}
+
 /**
  * Build the cartesian product of attribute value arrays.
  * e.g. [[1,2], [3,4]] → [[1,3],[1,4],[2,3],[2,4]]
@@ -213,40 +251,8 @@ type Tab = 'details' | 'pricing' | 'inventory' | 'variations' | 'add-ons' | 'gal
 export default function ProductForm({ product, categories, brands, attributes }: Props) {
     const isEdit = !!product;
 
-    // Derive initial variation rows from existing product data.
-    const initialVariations: VariationRow[] = (product?.variations ?? []).map((v) => ({
-        ulid: v.ulid,
-        attribute_values: v.attribute_values ?? {},
-        regular_price: v.regular_price,
-        sale_price: v.sale_price ?? '',
-        sku: v.sku ?? '',
-        stock_quantity: v.stock_quantity ?? '',
-        manage_stock: v.manage_stock,
-        is_active: v.is_active,
-    }));
-
-    // Derive initial add-on group rows from existing product data.
-    const initialAddonGroups: AddonGroupRow[] = (product?.addon_groups ?? []).map((g) => ({
-        ulid: g.ulid,
-        name: g.name,
-        type: g.type,
-        selection_mode: g.selection_mode,
-        is_required: g.is_required,
-        min_selections: g.min_selections ?? '',
-        max_selections: g.max_selections ?? '',
-        is_active: g.is_active,
-        options: g.options.map((o) => ({
-            ulid: o.ulid,
-            label: o.label,
-            sku: o.sku ?? '',
-            price_delta: o.price_delta,
-            linked_product_id: o.linked_product_id ?? '',
-            is_default: o.is_default,
-            manage_availability: o.manage_availability,
-            is_available: o.is_available,
-            is_active: o.is_active,
-        })),
-    }));
+    const initialVariations = toVariationRows(product);
+    const initialAddonGroups = toAddonGroupRows(product);
 
     const [activeTab, setActiveTab] = useState<Tab>('details');
     const [variationRows, setVariationRows] = useState<VariationRow[]>(initialVariations);
@@ -296,7 +302,14 @@ export default function ProductForm({ product, categories, brands, attributes }:
     function submit(e: React.FormEvent) {
         e.preventDefault();
         if (isEdit) {
-            patch(route('admin.products.update', product.ulid));
+            patch(route('admin.products.update', product.ulid), {
+                // New rows get their ids now, so saving again updates them instead of replacing them.
+                onSuccess: (page) => {
+                    const saved = (page.props as unknown as Props).product;
+                    updateVariations(toVariationRows(saved));
+                    updateAddonGroups(toAddonGroupRows(saved));
+                },
+            });
         } else {
             post(route('admin.products.store'));
         }
@@ -1166,9 +1179,9 @@ export default function ProductForm({ product, categories, brands, attributes }:
                                 </div>
                             )}
 
-                            {errors.addon_groups && (
-                                <p className="text-xs text-red-600">{errors.addon_groups}</p>
-                            )}
+                            {errorsFor(errors, 'addon_groups').map((message, i) => (
+                                <p key={i} className="text-xs text-red-600">{message}</p>
+                            ))}
                         </div>
                     )}
 

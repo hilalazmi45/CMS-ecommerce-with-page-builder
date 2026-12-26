@@ -3,6 +3,7 @@ import { useForm } from '@inertiajs/react';
 import { Save, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { usePermissions } from '@/hooks/usePermissions';
+import { errorsFor } from '@/utils/formErrors';
 
 type MethodType = 'flat_rate' | 'free_shipping' | 'local_pickup';
 
@@ -71,7 +72,9 @@ export default function ShippingZoneForm({ zone }: Props) {
                             className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
                             placeholder="MY, SG"
                         />
-                        {errors.regions && <p className="mt-1 text-xs text-red-600">{errors.regions}</p>}
+                        {errorsFor(errors, 'regions').map((message, i) => (
+                            <p key={i} className="mt-1 text-xs text-red-600">{message}</p>
+                        ))}
                     </div>
                     <div>
                         <label className="block text-sm font-medium text-gray-700">Sort Order</label>

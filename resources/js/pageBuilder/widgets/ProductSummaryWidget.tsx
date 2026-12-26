@@ -15,7 +15,7 @@ import {
     isColorAttribute,
     isValidCssColor,
 } from './variationHelpers';
-import { isAddonGroupFull } from './addonHelpers';
+import { isAddonGroupFull, missingAddonMessage } from './addonHelpers';
 import {
     buildEmailShareUrl,
     buildWhatsAppShareUrl,
@@ -370,6 +370,7 @@ function InstallmentCard({
     if (!settings.enabled || effectiveMinor < settings.minAmountMinor) return null;
 
     const monthly = calculateInstallmentMonthly(effectiveMinor, settings.tenureMonths);
+    const banks = settings.banks.map((b) => b.trim()).filter(Boolean);
 
     return (
         <div className="rounded-lg border border-rose-100 bg-rose-50 px-4 py-3">
@@ -393,11 +394,11 @@ function InstallmentCard({
                     </a>
                 )}
             </div>
-            {(settings.provider || settings.banks.length > 0) && (
+            {(settings.provider || banks.length > 0) && (
                 <p className="mt-1 text-xs text-gray-500">
                     {settings.provider && <span>via {settings.provider}</span>}
-                    {settings.provider && settings.banks.length > 0 && ' — '}
-                    {settings.banks.length > 0 && settings.banks.join(', ')}
+                    {settings.provider && banks.length > 0 && ' — '}
+                    {banks.join(', ')}
                 </p>
             )}
             <p className="mt-1 text-[11px] text-gray-400">Estimated instalment. Subject to bank approval.</p>
@@ -560,7 +561,9 @@ function SummaryView({ product, settings }: { product: StorefrontProduct; settin
 
     const { sentinelRef, showBar } = useCtaBarVisibility();
 
-    const addToCartDisabled = (isVariable && matchedVariation === null) || !inStock || addingToCart;
+    const missingAddon = missingAddonMessage(addonGroups, selectedAddOns);
+    const addToCartDisabled =
+        (isVariable && matchedVariation === null) || missingAddon !== null || !inStock || addingToCart;
 
     function handleAddToCart(e: React.MouseEvent) {
         e.preventDefault();
@@ -603,10 +606,20 @@ function SummaryView({ product, settings }: { product: StorefrontProduct; settin
         e.preventDefault();
         if (addToCartDisabled || !buyNowUrl) return;
 
+        setCartFeedback(null);
+
         const { product_id, quantity: buyQuantity, variation_id, addon_option_ids } = addToCartPayload();
 
         router.post(buyNowUrl, { product_id, quantity: buyQuantity, variation_id, addon_option_ids }, {
-            preserveScroll: true,
+            preserveScroll: (page) => page.component === 'Storefront/Product',
+            preserveState: true,
+            onSuccess: (page) => {
+                const flash = (page.props as { flash?: { error?: string } }).flash;
+                if (flash?.error) setCartFeedback({ type: 'error', text: flash.error });
+            },
+            onError: () => {
+                setCartFeedback({ type: 'error', text: 'Could not start checkout. Please try again.' });
+            },
         });
     }
 
@@ -861,6 +874,11 @@ function SummaryView({ product, settings }: { product: StorefrontProduct; settin
                     Please select all options to add this product to your cart.
                 </p>
             )}
+            {missingAddon && (
+                <p className="text-xs text-amber-600" role="status" aria-live="polite">
+                    {missingAddon}
+                </p>
+            )}
 
             {/* Add-to-cart feedback */}
             {cartFeedback && (
@@ -1091,8 +1109,8 @@ function SettingsPanel({ component, onChange }: WidgetSettingsPanelProps) {
                         />
                         <input
                             type="text"
-                            value={s.installment.banks.join(', ')}
-                            onChange={(e) => updateInstallment({ banks: e.target.value.split(',').map((b) => b.trim()).filter(Boolean) })}
+                            value={s.installment.banks.join(',')}
+                            onChange={(e) => updateInstallment({ banks: e.target.value.split(',') })}
                             placeholder="Participating banks, comma-separated"
                             className="w-full rounded border border-gray-300 px-2 py-1 text-sm"
                         />

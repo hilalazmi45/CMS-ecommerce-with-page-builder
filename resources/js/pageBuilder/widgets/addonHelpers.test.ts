@@ -3,6 +3,7 @@ import {
     calculateAddonsTotal,
     defaultAddonSelection,
     isAddonGroupFull,
+    missingAddonMessage,
     toggleAddonSelection,
 } from './addonHelpers';
 import type { StorefrontAddonGroup } from '../render/StorefrontContext';
@@ -150,5 +151,21 @@ describe('isAddonGroupFull', () => {
     it('is full once the selected count reaches max_selections', () => {
         expect(isAddonGroupFull(ACCESSORIES, [10, 11])).toBe(true);
         expect(isAddonGroupFull(ACCESSORIES, [10])).toBe(false);
+    });
+});
+
+// ─── missingAddonMessage ─────────────────────────────────────────────────────
+
+describe('missingAddonMessage', () => {
+    it('names a required group without a selection', () => {
+        expect(missingAddonMessage(GROUPS, [])).toBe('Please select an option for "Warranty".');
+        expect(missingAddonMessage(GROUPS, [2])).toBeNull();
+    });
+
+    it('applies min_selections to multiple groups only', () => {
+        const pickTwo = makeGroup({ ...ACCESSORIES, min_selections: 2 });
+        expect(missingAddonMessage([pickTwo], [10])).toBe('Please select at least 2 options for "Accessories".');
+        expect(missingAddonMessage([pickTwo], [10, 11])).toBeNull();
+        expect(missingAddonMessage([makeGroup({ min_selections: 2 })], [])).toBeNull();
     });
 });

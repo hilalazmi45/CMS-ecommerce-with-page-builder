@@ -24,6 +24,8 @@ class StoreCheckoutRequest extends FormRequest
         // details must always be collected directly (§23 LP-3).
         if ($this->isPickupMethod()) {
             $this->merge(['billing_same_as_shipping' => false]);
+        } else {
+            $this->merge(['pickup_location_id' => null]);
         }
     }
 
@@ -83,6 +85,7 @@ class StoreCheckoutRequest extends FormRequest
                 Rule::in(array_keys(app(PaymentGatewayManager::class)->enabled())),
             ],
             'idempotency_key' => ['required', 'string', 'max:64'],
+            'express' => ['boolean'],
         ];
     }
 

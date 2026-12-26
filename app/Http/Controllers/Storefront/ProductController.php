@@ -86,7 +86,13 @@ class ProductController extends Controller
         $addonGroups = config('commerce.addons.enabled')
             ? $product->addonGroups()
                 ->where('is_active', true)
-                ->with(['options' => fn ($q) => $q->where('is_active', true)->where('is_available', true)->orderBy('sort_order')])
+                ->with(['options' => fn ($q) => $q
+                    ->where('is_active', true)
+                    ->where('is_available', true)
+                    ->where(fn ($q) => $q
+                        ->whereNull('linked_product_id')
+                        ->orWhereHas('linkedProduct', fn ($q) => $q->where('status', 'active')))
+                    ->orderBy('sort_order')])
                 ->orderBy('sort_order')
                 ->get()
                 ->map(fn (ProductAddonGroup $g): array => [

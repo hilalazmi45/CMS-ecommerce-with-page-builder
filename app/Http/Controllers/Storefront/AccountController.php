@@ -71,7 +71,7 @@ class AccountController extends Controller
             abort(403);
         }
 
-        $order->load(['items', 'addresses', 'statusHistory']);
+        $order->load(['items', 'addresses', 'statusHistory', 'pickup.location']);
 
         return Inertia::render('Storefront/Account/OrderView', [
             'order' => [
@@ -101,7 +101,9 @@ class AccountController extends Controller
                     'tax' => $i->tax,
                     'total' => $i->total,
                     'meta' => $i->meta ?? [],
+                    'addons' => $i->addonRows(),
                 ])->all(),
+                'pickup' => $order->pickup?->toCustomerArray(),
                 'addresses' => $order->addresses->map(fn (OrderAddress $a): array => [
                     'type' => $a->type,
                     'first_name' => $a->first_name,

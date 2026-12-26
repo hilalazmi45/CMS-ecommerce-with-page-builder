@@ -24,7 +24,12 @@
         <tbody>
             @foreach ($order->items as $item)
             <tr>
-                <td>{{ e($item->name) }}</td>
+                <td>
+                    {{ e($item->name) }}
+                    @foreach ($item->addonRows() as $addon)
+                    <br><span style="color:#71717a;font-size:12px">{{ $addon['group_name'] }}: {{ $addon['option_label'] }}</span>
+                    @endforeach
+                </td>
                 <td style="color:#71717a">{{ e((string) ($item->sku ?? '—')) }}</td>
                 <td style="text-align:center">{{ $item->quantity }}</td>
                 <td style="text-align:right">{{ $currency }} {{ number_format($item->total / 100, 2) }}</td>
@@ -60,6 +65,18 @@
             <td>{{ $currency }} {{ number_format($order->total / 100, 2) }}</td>
         </tr>
     </table>
+
+    @if ($pickupLocation)
+    <div class="address-block">
+        <strong>Pickup Location</strong>
+        {{ $pickupLocation->name }}<br>
+        {{ $pickupLocation->address_line_1 }}<br>
+        @if ($pickupLocation->address_line_2) {{ $pickupLocation->address_line_2 }}<br> @endif
+        {{ $pickupLocation->city }}, {{ $pickupLocation->state }} {{ $pickupLocation->postcode }}<br>
+        {{ $pickupLocation->country }}
+        @if ($pickupLocation->phone) <br>{{ $pickupLocation->phone }} @endif
+    </div>
+    @endif
 
     @if ($shippingAddress)
     <div class="address-block">

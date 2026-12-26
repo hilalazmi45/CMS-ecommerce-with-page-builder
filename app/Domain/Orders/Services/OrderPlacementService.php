@@ -7,6 +7,7 @@ namespace App\Domain\Orders\Services;
 use App\Domain\Addons\Exceptions\AddonValidationException;
 use App\Domain\Addons\Services\AddonConfigurationValidator;
 use App\Domain\Addons\Services\AddonPricingService;
+use App\Domain\Addons\ValueObjects\AddonConfiguration;
 use App\Domain\Cart\Models\Cart;
 use App\Domain\Catalogue\Models\Product;
 use App\Domain\Catalogue\Models\ProductVariation;
@@ -138,6 +139,8 @@ class OrderPlacementService
                             "A variation of \"{$product->name}\" is no longer available."
                         );
                     }
+                } elseif ($product->isVariable()) {
+                    throw new CheckoutException("Please choose a product option for \"{$product->name}\".");
                 }
 
                 // Re-validate the cart line's add-on selection against the
@@ -152,7 +155,9 @@ class OrderPlacementService
                 $optionIds = array_column($cartItem->addon_config ?? [], 'option_id');
 
                 try {
-                    $addonConfig = $this->addonValidator->validateAndBuild($product, $optionIds);
+                    $addonConfig = config('commerce.addons.enabled')
+                        ? $this->addonValidator->validateAndBuild($product, $optionIds)
+                        : AddonConfiguration::empty();
                 } catch (AddonValidationException $e) {
                     throw new CheckoutException(
                         "Add-on selection for \"{$product->name}\" is no longer valid: {$e->getMessage()}"

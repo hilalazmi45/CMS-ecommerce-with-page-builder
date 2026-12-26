@@ -34,6 +34,7 @@ import {
     CreditCard,
     ClipboardList,
 } from 'lucide-react';
+import AddonLines from '@/Components/Storefront/AddonLines';
 import StorefrontLayout from '@/Layouts/StorefrontLayout';
 import { formatMoney } from '@/utils/money';
 import type {
@@ -79,6 +80,8 @@ interface CheckoutPageProps {
     cart: CartSummary;
     shippingMethods: ShippingMethod[];
     idempotencyKey: string;
+    /** True when paying for a single Buy Now item instead of the shopping cart. */
+    express: boolean;
 }
 
 interface PickupLocationOption {
@@ -255,14 +258,20 @@ function CountrySelect({
 // Shipping methods loader
 // ---------------------------------------------------------------------------
 
-function useShippingMethods(initialMethods: ShippingMethod[]) {
+function useShippingMethods(initialMethods: ShippingMethod[], express: boolean) {
     const [methods, setMethods] = useState<ShippingMethod[]>(initialMethods);
     const [loading, setLoading] = useState(false);
+    const latestRequest = useRef(0);
 
     const fetchMethods = useCallback(
-        async (country: string, state: string) => {
+        async (country: string, state: string, postcode: string) => {
+            // Only the newest answer counts; an older one may arrive after it.
+            const request = ++latestRequest.current;
+            const isLatest = () => request === latestRequest.current;
+
             if (!country) {
                 setMethods([]);
+                setLoading(false);
                 return;
             }
             setLoading(true);
@@ -274,17 +283,21 @@ function useShippingMethods(initialMethods: ShippingMethod[]) {
                 ).axios;
                 const response = await axiosInstance.post<ShippingMethod[]>(
                     '/checkout/shipping-methods',
-                    { country, state: state || undefined },
+                    {
+                        country,
+                        state: state || undefined,
+                        postcode: postcode || undefined,
+                        express,
+                    },
                 );
-                setMethods(response.data);
+                if (isLatest()) setMethods(response.data);
             } catch {
-                // Network error — leave existing methods in place, don't crash.
-                setMethods([]);
+                if (isLatest()) setMethods([]);
             } finally {
-                setLoading(false);
+                if (isLatest()) setLoading(false);
             }
         },
-        [],
+        [express],
     );
 
     return { methods, loading, fetchMethods };
@@ -338,6 +351,8 @@ function OrderSummary({
         : totals.shipping_total > 0
           ? formatMoney(totals.shipping_total, currency)
           : '—';
+    const taxTotal = shippingMethod?.tax_total ?? totals.tax_total;
+    const orderTotal = shippingMethod?.order_total ?? totals.total;
 
     return (
         <aside className="lg:sticky lg:top-6 rounded-2xl border border-gray-100 bg-gray-50 p-6">
@@ -373,6 +388,7 @@ function OrderSummary({
                             <p className="truncate font-medium text-gray-800">
                                 {item.name}
                             </p>
+                            <AddonLines addons={item.addons} currency={currency} />
                             <p className="text-gray-400">
                                 × {item.quantity}
                             </p>
@@ -410,21 +426,26 @@ function OrderSummary({
                     <dt className="text-gray-600">Shipping</dt>
                     <dd className="font-medium text-gray-900">{shipping}</dd>
                 </div>
-                {totals.tax_total > 0 && (
+                {taxTotal > 0 && (
                     <div className="flex justify-between">
                         <dt className="text-gray-600">Tax</dt>
                         <dd className="font-medium text-gray-900">
-                            {formatMoney(totals.tax_total, currency)}
+                            {formatMoney(taxTotal, currency)}
                         </dd>
                     </div>
                 )}
                 <div className="flex justify-between border-t border-gray-200 pt-3 mt-1">
                     <dt className="font-bold text-gray-900">Total</dt>
                     <dd className="text-lg font-bold text-[#e60012]">
-                        {formatMoney(totals.total, currency)}
+                        {formatMoney(orderTotal, currency)}
                     </dd>
                 </div>
             </dl>
+            {!shippingMethod && (
+                <p className="mt-2 text-xs text-gray-500">
+                    Choose a shipping method to see shipping and tax.
+                </p>
+            )}
         </aside>
     );
 }
@@ -437,6 +458,7 @@ export default function Checkout({
     cart,
     shippingMethods: initialShippingMethods,
     idempotencyKey,
+    express,
 }: CheckoutPageProps) {
     const { flash } = usePage<PageProps>().props;
 
@@ -479,31 +501,27 @@ export default function Checkout({
 
     const { methods, loading: methodsLoading, fetchMethods } = useShippingMethods(
         initialShippingMethods,
+        express,
     );
 
-    // Track the previous country+state so we only re-fetch when they change.
     // Stable ref to form.setData so it doesn't end up in effect deps.
     const setDataRef = useRef(form.setData);
     setDataRef.current = form.setData;
 
     const shippingCountry = form.data.shipping_country;
     const shippingState = form.data.shipping_state;
+    const shippingPostcode = form.data.shipping_postcode;
     const shippingMethodId = form.data.shipping_method_id;
 
-    const prevCountryRef = useRef(shippingCountry);
-    const prevStateRef = useRef(shippingState);
-
-    // When shipping country or state changes, re-fetch shipping methods.
+    // Fetch methods and totals on load and whenever the address that decides
+    // them changes; the short delay groups keystrokes into one request.
     useEffect(() => {
-        if (
-            shippingCountry !== prevCountryRef.current ||
-            shippingState !== prevStateRef.current
-        ) {
-            prevCountryRef.current = shippingCountry;
-            prevStateRef.current = shippingState;
-            void fetchMethods(shippingCountry, shippingState);
-        }
-    }, [shippingCountry, shippingState, fetchMethods]);
+        const timer = setTimeout(
+            () => void fetchMethods(shippingCountry, shippingState, shippingPostcode),
+            300,
+        );
+        return () => clearTimeout(timer);
+    }, [shippingCountry, shippingState, shippingPostcode, fetchMethods]);
 
     // When available methods change, reset the selected method if it's gone.
     useEffect(() => {
@@ -594,6 +612,11 @@ export default function Checkout({
         e.preventDefault();
         if (form.processing) return;
         didSubmitRef.current = true;
+        form.transform((data) => ({
+            ...data,
+            pickup_location_id: data.pickup_location_id || null,
+            express,
+        }));
         form.post(route('checkout.store'));
     }
 
@@ -1078,7 +1101,7 @@ export default function Checkout({
                             icon={<Truck size={14} aria-hidden="true" />}
                             title="Shipping Method"
                         >
-                            {methodsLoading ? (
+                            {methodsLoading && methods.length === 0 ? (
                                 <div className="flex items-center gap-2 text-sm text-gray-500">
                                     <Loader2
                                         size={16}
@@ -1356,7 +1379,7 @@ export default function Checkout({
                         {/* Place order button */}
                         <button
                             type="submit"
-                            disabled={form.processing}
+                            disabled={form.processing || methodsLoading}
                             className="w-full rounded-xl bg-[#e60012] px-6 py-4 text-base font-bold text-white shadow-sm transition-colors hover:bg-[#c5000f] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e60012] focus-visible:ring-offset-2"
                             aria-busy={form.processing}
                         >

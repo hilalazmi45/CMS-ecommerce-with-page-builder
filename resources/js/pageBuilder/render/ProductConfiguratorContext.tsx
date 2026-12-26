@@ -52,7 +52,7 @@ export interface ProductConfiguratorValue {
 
     /** Effective price in integer minor units (sale price when on sale). */
     effectiveMinor: number;
-    /** Original price in minor units; present only when on sale. */
+    /** Original price in minor units, with the same add-ons; present only when on sale. */
     regularMinor: number | null;
     /** SKU of the matched variation, falling back to the base product SKU. */
     sku: string | null;
@@ -143,14 +143,9 @@ export function ProductConfiguratorProvider({
     }, [matchedVariation, currentProduct, addonsTotalMinor]);
 
     const regularMinor: number | null = useMemo(() => {
-        if (matchedVariation) {
-            return matchedVariation.sale_price !== null ? matchedVariation.regular_price : null;
-        }
-        if (!currentProduct) return null;
-        return currentProduct.sale_price !== null && currentProduct.sale_price !== undefined
-            ? (currentProduct.regular_price ?? null)
-            : null;
-    }, [matchedVariation, currentProduct]);
+        const { sale_price, regular_price } = matchedVariation ?? currentProduct ?? {};
+        return sale_price != null && regular_price != null ? regular_price + addonsTotalMinor : null;
+    }, [matchedVariation, currentProduct, addonsTotalMinor]);
 
     const sku = matchedVariation?.sku ?? currentProduct?.sku ?? null;
     const stockStatus = matchedVariation ? matchedVariation.stock_status : (currentProduct?.stock_status ?? 'outofstock');

@@ -28,9 +28,25 @@ class OrderPickup extends Model
         return $this->belongsTo(Order::class);
     }
 
-    /** @return BelongsTo<PickupLocation, $this> */
+    /**
+     * Includes deleted locations: past orders must still show where they were collected.
+     *
+     * @return BelongsTo<PickupLocation, $this>
+     */
     public function location(): BelongsTo
     {
-        return $this->belongsTo(PickupLocation::class, 'pickup_location_id');
+        return $this->belongsTo(PickupLocation::class, 'pickup_location_id')->withTrashed();
+    }
+
+    /**
+     * The pickup point as shown to the customer.
+     *
+     * @return array<string, string|null>
+     */
+    public function toCustomerArray(): array
+    {
+        return $this->location->only([
+            'name', 'address_line_1', 'address_line_2', 'city', 'state', 'postcode', 'country', 'phone',
+        ]);
     }
 }

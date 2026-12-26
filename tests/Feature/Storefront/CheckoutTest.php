@@ -11,6 +11,7 @@ use App\Domain\Orders\Models\OrderAddress;
 use App\Domain\Orders\Models\OrderItem;
 use App\Domain\Orders\Models\OrderPickup;
 use App\Domain\Orders\Models\OrderStatusHistory;
+use App\Domain\Orders\Models\TaxRate;
 use App\Domain\Promotions\Models\Coupon;
 use App\Domain\Promotions\Models\CouponUsage;
 use App\Domain\Shipping\Models\PickupLocation;
@@ -738,4 +739,73 @@ it('non-pickup checkout still requires a shipping address (regression)', functio
 
     $response->assertSessionHasErrors(['shipping_first_name', 'shipping_last_name', 'shipping_address_1', 'shipping_city']);
     expect(Order::count())->toBe(0);
+});
+
+it('a delivery order ignores an empty or leftover pickup location', function (int $pickupLocationId) {
+    [, $method] = checkoutShipping();
+    [, $token] = checkoutCart(checkoutProduct());
+
+    $this->withSession(['cart_token' => $token])
+        ->post(route('checkout.store'), checkoutPayload($method->id, ['pickup_location_id' => $pickupLocationId]))
+        ->assertSessionHasNoErrors();
+
+    expect(Order::sole()->pickup)->toBeNull();
+})->with([0, 999999]);
+
+it('quotes the same shipping, tax and total that the order is charged', function () {
+    TaxRate::create(['name' => 'SST', 'country' => 'MY', 'rate' => 0.08, 'is_compound' => false, 'priority' => 1]);
+    TaxRate::create(['name' => 'Local', 'country' => 'MY', 'postcode' => '50000', 'rate' => 0.02, 'is_compound' => false, 'priority' => 2]);
+    Coupon::create(['code' => 'QUOTE10', 'type' => 'percent', 'amount' => 10, 'is_active' => true]);
+
+    [, $method] = checkoutShipping();
+    [, $token] = checkoutCart(checkoutProduct(['regular_price' => 10000]), 2, 'QUOTE10');
+    $session = ['cart_token' => $token];
+
+    $quote = $this->withSession($session)
+        ->postJson(route('checkout.shipping-methods'), ['country' => 'MY', 'postcode' => '50000'])
+        ->assertOk()
+        ->json('0');
+
+    $this->withSession($session)
+        ->post(route('checkout.store'), checkoutPayload($method->id, ['shipping_postcode' => '50000']))
+        ->assertSessionHasNoErrors();
+    $order = Order::sole();
+
+    expect($order->discount_total)->toBeGreaterThan(0)
+        ->and($order->tax_total)->toBeGreaterThan(0)
+        ->and($quote['cost'])->toBe($order->shipping_total)
+        ->and($quote['tax_total'])->toBe($order->tax_total)
+        ->and($quote['order_total'])->toBe($order->total);
+});
+
+it('refuses an order for a variable product without a chosen variation', function () {
+    [, $method] = checkoutShipping();
+    [, $token] = checkoutCart(checkoutProduct(['type' => 'variable', 'regular_price' => null]));
+
+    $this->withSession(['cart_token' => $token])
+        ->post(route('checkout.store'), checkoutPayload($method->id))
+        ->assertSessionHas('error');
+
+    expect(Order::count())->toBe(0);
+});
+
+it('the confirmation page still shows a pickup location that was deleted later', function () {
+    [, $method] = checkoutShipping([], ['method_type' => 'local_pickup', 'title' => 'Store Pickup', 'cost' => 0]);
+    $location = checkoutPickupLocation();
+    [, $token] = checkoutCart(checkoutProduct());
+
+    $this->withSession(['cart_token' => $token])->post(route('checkout.store'), checkoutPayload($method->id, [
+        'pickup_location_id' => $location->id,
+        'billing_first_name' => 'John',
+        'billing_last_name' => 'Doe',
+        'billing_address_1' => '123 Main St',
+        'billing_city' => 'Kuala Lumpur',
+        'billing_country' => 'MY',
+    ]))->assertSessionHasNoErrors();
+
+    $location->delete();
+
+    $this->get(route('checkout.confirmation', ['order' => Order::sole()->ulid]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->where('order.pickup.name', 'KL Branch'));
 });

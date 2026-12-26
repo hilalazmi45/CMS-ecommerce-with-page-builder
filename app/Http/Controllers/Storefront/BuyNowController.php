@@ -19,9 +19,9 @@ use Illuminate\Support\Str;
  *
  * Validates and adds exactly one product (+ optional variation/add-ons) to an
  * isolated express cart — never the shopper's real shopping cart — then hands
- * off to the existing /checkout flow in "express" mode. CheckoutController
- * resolves the express cart instead of the standard one for the remainder of
- * that flow (see CheckoutController::resolveCheckoutCart()).
+ * off to the existing /checkout flow with ?express=1. CheckoutController
+ * resolves the express cart only for requests that carry that flag, so a plain
+ * /checkout always shows the real cart (see resolveCheckoutCart()).
  */
 class BuyNowController extends Controller
 {
@@ -58,9 +58,7 @@ class BuyNowController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
-        $request->session()->put('checkout_mode', 'express');
-
-        return redirect()->route('checkout.index');
+        return redirect()->route('checkout.index', ['express' => 1]);
     }
 
     /**

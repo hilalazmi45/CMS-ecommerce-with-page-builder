@@ -330,3 +330,14 @@ it('inactive product cannot be added to cart', function () {
     $response->assertSessionHas('error');
     $this->assertDatabaseMissing('cart_items', ['product_id' => $product->id]);
 });
+
+it('a variable product cannot be added without choosing a variation', function () {
+    $product = makeProduct(['type' => 'variable', 'regular_price' => null]);
+    $token = 'variable-'.uniqid();
+
+    $this->withSession(guestSession($token))
+        ->post(route('cart.add'), ['product_id' => $product->id, 'quantity' => 1])
+        ->assertSessionHas('error', 'Please choose a product option first.');
+
+    $this->assertDatabaseMissing('cart_items', ['product_id' => $product->id]);
+});

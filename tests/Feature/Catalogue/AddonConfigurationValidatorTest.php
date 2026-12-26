@@ -189,7 +189,7 @@ test('a multiple-selection group within min/max bounds succeeds', function () {
 // Linked product
 // ---------------------------------------------------------------------------
 
-test('a bundle option whose linked product is inactive is silently dropped', function () {
+test('a bundle option whose linked product is inactive is refused', function () {
     $product = makeAddonProduct();
     $linked = makeAddonProduct();
     $linked->update(['status' => 'draft']);
@@ -197,9 +197,17 @@ test('a bundle option whose linked product is inactive is silently dropped', fun
     $group = makeAddonGroup($product, ['type' => 'bundle', 'selection_mode' => 'single']);
     $option = makeAddonOption($group, ['label' => 'Bundle', 'linked_product_id' => $linked->id]);
 
-    $config = (new AddonConfigurationValidator)->validateAndBuild($product, [$option->id]);
+    expect(fn () => (new AddonConfigurationValidator)->validateAndBuild($product, [$option->id]))
+        ->toThrow(AddonValidationException::class, 'currently unavailable');
+});
 
-    expect($config->isEmpty())->toBeTrue();
+test('option ids submitted as strings are accepted', function () {
+    $product = makeAddonProduct();
+    $option = makeAddonOption(makeAddonGroup($product), ['label' => 'Extended']);
+
+    $config = (new AddonConfigurationValidator)->validateAndBuild($product, [(string) $option->id]);
+
+    expect($config->selections[0]->optionId)->toBe($option->id);
 });
 
 test('a bundle option whose linked product is active is included', function () {

@@ -20,7 +20,7 @@ class StoreShippingZoneRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'regions' => ['required', 'array', 'min:1'],
-            'regions.*' => ['string', 'max:20', 'regex:/^[A-Z]{2}(:[A-Z0-9 ]{1,10})?$/'],
+            'regions.*' => ['string', 'max:50', 'regex:/^[A-Z]{2}(:[A-Z0-9 ]{1,47})?$/'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
         ];
     }

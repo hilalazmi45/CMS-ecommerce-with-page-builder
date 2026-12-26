@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Cart\Services;
 
 use App\Domain\Addons\Exceptions\AddonValidationException;
+use App\Domain\Addons\Models\ProductAddonOption;
 use App\Domain\Addons\Services\AddonConfigurationValidator;
 use App\Domain\Addons\ValueObjects\AddonConfiguration;
 use App\Domain\Cart\Exceptions\CartException;
@@ -21,6 +22,7 @@ use App\Domain\Promotions\Exceptions\CouponException;
 use App\Domain\Promotions\Models\Coupon;
 use App\Domain\Promotions\Services\CouponService;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
 class CartService
@@ -104,9 +106,9 @@ class CartService
      *
      * @param  list<int>  $addonOptionIds  Ignored unless commerce.addons.enabled.
      *
-     * @throws CartException if the product is inactive or quantity is < 1
+     * @throws CartException if the product is inactive, quantity is < 1, or a variable product has no variation
      * @throws InsufficientStockException if managed stock is insufficient
-     * @throws AddonValidationException if an add-on selection is invalid
+     * @throws AddonValidationException if an add-on selection is invalid or a required one is missing
      */
     public function add(
         Cart $cart,
@@ -135,9 +137,11 @@ class CartService
             if ($variation === null || ! $variation->is_active) {
                 throw new CartException('Product variation is not available.');
             }
+        } elseif ($product->isVariable()) {
+            throw new CartException('Please choose a product option first.');
         }
 
-        $addonConfig = (config('commerce.addons.enabled') && $addonOptionIds !== [])
+        $addonConfig = config('commerce.addons.enabled')
             ? $this->addonValidator->validateAndBuild($product, $addonOptionIds)
             : AddonConfiguration::empty();
 
@@ -219,7 +223,7 @@ class CartService
             return;
         }
 
-        $guestCart = Cart::query()->where('session_id', $sessionToken)->first();
+        $guestCart = $this->resolve(null, $sessionToken);
 
         if ($guestCart === null) {
             return;
@@ -227,8 +231,7 @@ class CartService
 
         DB::transaction(function () use ($user, $guestCart): void {
             // Find or create the user's cart.
-            $userCart = Cart::query()->where('user_id', $user->id)->first()
-                ?? Cart::create(['user_id' => $user->id, 'session_id' => null]);
+            $userCart = $this->resolve($user, null, create: true);
 
             $guestCart->load(['items.product', 'items.variation']);
 
@@ -279,6 +282,24 @@ class CartService
             }
 
             $guestCart->delete();
+        });
+    }
+
+    /**
+     * Hand a guest's Buy Now cart to the user on login, replacing any older
+     * express cart they had. A guest express cart without items changes nothing.
+     */
+    public function claimExpressOnLogin(User $user, ?string $expressToken): void
+    {
+        $guestCart = $this->resolveExpress(null, $expressToken);
+
+        if ($guestCart === null || $guestCart->items()->doesntExist()) {
+            return;
+        }
+
+        DB::transaction(function () use ($user, $guestCart): void {
+            $this->resolveExpress($user, null)?->delete();
+            $guestCart->update(['user_id' => $user->id, 'session_id' => null]);
         });
     }
 
@@ -343,6 +364,8 @@ class CartService
         $lineItems = [];
         $couponLines = [];
         $itemRows = [];
+        $subtotalMinor = 0;
+        $addonsByItem = $this->currentAddons($items);
 
         foreach ($items as $cartItem) {
             $product = $cartItem->product;
@@ -352,8 +375,10 @@ class CartService
                 continue;
             }
 
-            $unitPrice = $this->unitPriceFor($product, $variation, $cartItem->addon_price_delta);
+            $addons = $addonsByItem[$cartItem->id] ?? [];
+            $unitPrice = $this->unitPriceFor($product, $variation, array_sum(array_column($addons, 'price_delta')));
             $lineItems[] = new LineItem($unitPrice, $cartItem->quantity);
+            $subtotalMinor += $unitPrice->multiply($cartItem->quantity)->minor;
 
             // Build a CouponLineItem for per-line discount eligibility checks.
             $categoryIds = $product->categories->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
@@ -379,19 +404,9 @@ class CartService
                 'line_total' => $unitPrice->multiply($cartItem->quantity)->minor,
                 'image' => $image ?: null,
                 'url' => route('storefront.product', ['product' => $product->slug]),
-                'addons' => array_map(
-                    fn (array $row): array => [
-                        'group_name' => (string) ($row['group_name'] ?? ''),
-                        'option_label' => (string) ($row['option_label'] ?? ''),
-                        'price_delta' => (int) ($row['price_delta'] ?? 0),
-                    ],
-                    $cartItem->addon_config ?? [],
-                ),
+                'addons' => $addons,
             ];
         }
-
-        // Compute subtotal for coupon validation (sum of line totals before discount).
-        $subtotalMinor = $this->subtotalMinor($cart);
 
         // Resolve coupon discount.
         $discountMinor = 0;
@@ -479,9 +494,11 @@ class CartService
     private function subtotalMinor(Cart $cart): int
     {
         $cart->loadMissing(['items.product', 'items.product.categories', 'items.product.variations', 'items.variation']);
+        $addonsByItem = $this->currentAddons($cart->items);
         $total = 0;
         foreach ($cart->items as $item) {
-            $unitPrice = $this->unitPriceFor($item->product, $item->variation, $item->addon_price_delta);
+            $addonDelta = array_sum(array_column($addonsByItem[$item->id] ?? [], 'price_delta'));
+            $unitPrice = $this->unitPriceFor($item->product, $item->variation, $addonDelta);
             $total += $unitPrice->minor * $item->quantity;
         }
 
@@ -489,13 +506,47 @@ class CartService
     }
 
     /**
+     * Each line's add-ons at today's option prices, so the cart shows what
+     * checkout will charge. Empty while the add-on engine is off.
+     *
+     * @param  Collection<int, CartItem>  $items
+     * @return array<int, list<array{group_name: string, option_label: string, price_delta: int}>>
+     */
+    private function currentAddons(Collection $items): array
+    {
+        if (! config('commerce.addons.enabled')) {
+            return [];
+        }
+
+        $optionIds = $items
+            ->flatMap(fn (CartItem $item): array => array_column($item->addon_config ?? [], 'option_id'))
+            ->unique();
+        $prices = $optionIds->isEmpty()
+            ? collect()
+            : ProductAddonOption::query()->whereIn('id', $optionIds)->pluck('price_delta', 'id');
+
+        $addons = [];
+        foreach ($items as $item) {
+            $addons[$item->id] = array_map(
+                fn (array $row): array => [
+                    'group_name' => (string) ($row['group_name'] ?? ''),
+                    'option_label' => (string) ($row['option_label'] ?? ''),
+                    'price_delta' => (int) ($prices[$row['option_id'] ?? 0] ?? $row['price_delta'] ?? 0),
+                ],
+                $item->addon_config ?? [],
+            );
+        }
+
+        return $addons;
+    }
+
+    /**
      * Resolve the server-authoritative unit price for a cart line.
      *
      * Variation price takes precedence over the product effective price.
      * Falls back to regular_price when sale_price is not set. The add-on
-     * price delta was validated and computed once at add-to-cart time
-     * (cached on the cart line); it is re-validated and re-priced from the
-     * database at order placement, not on every cart read.
+     * delta comes from currentAddons(); order placement validates the
+     * selection again before charging it.
      */
     private function unitPriceFor(Product $product, ?ProductVariation $variation, int $addonPriceDelta = 0): Money
     {

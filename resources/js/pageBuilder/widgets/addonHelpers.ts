@@ -66,6 +66,23 @@ export function toggleAddonSelection(
     return [...selected, optionId];
 }
 
+/** Message for the first group that still needs a selection, or null when the choice is complete. */
+export function missingAddonMessage(groups: StorefrontAddonGroup[], selected: number[]): string | null {
+    for (const group of groups) {
+        const min = Math.max(
+            group.is_required ? 1 : 0,
+            group.selection_mode === 'multiple' ? (group.min_selections ?? 0) : 0,
+        );
+        const count = group.options.filter((o) => selected.includes(o.id)).length;
+        if (count < min) {
+            return min === 1
+                ? `Please select an option for "${group.name}".`
+                : `Please select at least ${min} options for "${group.name}".`;
+        }
+    }
+    return null;
+}
+
 /** Sum of price_delta for every currently selected option, in integer minor units. */
 export function calculateAddonsTotal(groups: StorefrontAddonGroup[], selected: number[]): number {
     if (selected.length === 0) return 0;

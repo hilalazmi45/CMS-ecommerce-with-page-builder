@@ -11,6 +11,7 @@ use App\Domain\Orders\Models\Order;
 use App\Domain\Orders\Models\OrderItem;
 use App\Domain\Shipping\Models\ShippingZone;
 use App\Domain\Shipping\Models\ShippingZoneMethod;
+use App\Models\User;
 use Illuminate\Support\Str;
 
 // ─── Helpers (uniquely named to avoid collisions with other checkout tests) ───
@@ -63,6 +64,7 @@ function buyNowCheckoutPayload(int $shippingMethodId, array $overrides = []): ar
         'shipping_method_id' => $shippingMethodId,
         'payment_method' => 'cod',
         'idempotency_key' => Str::ulid()->toString(),
+        'express' => true,
     ], $overrides);
 }
 
@@ -104,14 +106,14 @@ it('buy now never touches the shopper standard cart', function () {
     // Buy Now a different product.
     $this->withSession($session)->post(route('buy-now.store'), [
         'product_id' => $buyNowItem->id, 'quantity' => 1,
-    ])->assertRedirect(route('checkout.index'));
+    ])->assertRedirect(route('checkout.index', ['express' => 1]));
 
     // The standard cart is completely unaffected.
     expect(CartItem::query()->where('cart_id', $standardCart->id)->count())->toBe(1);
     expect(CartItem::query()->where('cart_id', $standardCart->id)->first()->product_id)->toBe($standardProduct->id);
 
     // Checkout page now shows the express item only.
-    $this->withSession($session)->get(route('checkout.index'))
+    $this->withSession($session)->get(route('checkout.index', ['express' => 1]))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->has('cart.items', 1)
@@ -142,11 +144,14 @@ it('clears express session state after a successful order, returning to normal c
 
     expect(Order::count())->toBe(1);
 
-    // A subsequent visit to /checkout with an empty standard cart redirects to
-    // the cart page — proving express mode was cleared (it did NOT keep
-    // resolving to the now-empty express cart or silently 500).
     $this->withSession($session)->get(route('checkout.index'))
-        ->assertRedirect(route('cart.index'));
+        ->assertRedirect(route('cart.index'))
+        ->assertSessionMissing('error');
+
+    // Going back to the Buy Now checkout says why there is nothing to pay for.
+    $this->withSession($session)->get(route('checkout.index', ['express' => 1]))
+        ->assertRedirect(route('cart.index'))
+        ->assertSessionHas('error');
 });
 
 // ─── Idempotency ─────────────────────────────────────────────────────────────
@@ -233,7 +238,7 @@ it('checkout of a buy-now item with add-ons prices and snapshots them correctly'
         'product_id' => $product->id,
         'quantity' => 1,
         'addon_option_ids' => [$option->id],
-    ])->assertRedirect(route('checkout.index'));
+    ])->assertRedirect(route('checkout.index', ['express' => 1]));
 
     $this->withSession($session)
         ->post(route('checkout.store'), buyNowCheckoutPayload($method->id))
@@ -245,4 +250,81 @@ it('checkout of a buy-now item with add-ons prices and snapshots them correctly'
     $item = OrderItem::where('order_id', $order->id)->firstOrFail();
     expect($item->addon_price_delta)->toBe(9900)
         ->and($item->addon_config[0]['option_label'])->toBe('2-Year Extended');
+});
+
+// ─── Leaving and resuming ─────────────────────────────────────────────────────
+
+it('a plain checkout shows the standard cart after Buy Now was abandoned', function () {
+    config(['commerce.buy_now.enabled' => true]);
+
+    $inCart = buyNowProduct(['name' => 'In My Cart']);
+    $abandoned = buyNowProduct(['name' => 'Abandoned']);
+    [, $method] = buyNowShipping();
+    $session = ['cart_token' => 'buy-now-abandon-'.uniqid()];
+
+    $this->withSession($session)->post(route('cart.add'), ['product_id' => $inCart->id, 'quantity' => 1]);
+    $this->withSession($session)->post(route('buy-now.store'), ['product_id' => $abandoned->id, 'quantity' => 1]);
+
+    $this->withSession($session)->get(route('checkout.index'))
+        ->assertInertia(fn ($page) => $page
+            ->where('express', false)
+            ->has('cart.items', 1)
+            ->where('cart.items.0.product_id', $inCart->id));
+
+    $this->withSession($session)
+        ->post(route('checkout.store'), buyNowCheckoutPayload($method->id, ['express' => false]))
+        ->assertSessionHasNoErrors();
+
+    expect(OrderItem::sole()->product_id)->toBe($inCart->id);
+});
+
+it('logging in during Buy Now keeps the item, separate from the standard cart', function () {
+    config(['commerce.buy_now.enabled' => true]);
+
+    $inCart = buyNowProduct(['name' => 'In My Cart']);
+    $buying = buyNowProduct(['name' => 'Buying This Now']);
+    $older = buyNowProduct(['name' => 'Older Buy Now']);
+    $user = User::factory()->create();
+
+    // The user has an unfinished Buy Now from an earlier visit and no standard cart.
+    $oldExpress = Cart::create(['user_id' => $user->id, 'type' => 'express']);
+    CartItem::create(['cart_id' => $oldExpress->id, 'product_id' => $older->id, 'quantity' => 1]);
+
+    $this->withSession(['cart_token' => 'buy-now-login-'.uniqid()])
+        ->post(route('cart.add'), ['product_id' => $inCart->id, 'quantity' => 1]);
+    $this->post(route('buy-now.store'), ['product_id' => $buying->id, 'quantity' => 1]);
+    $this->post(route('login'), ['email' => $user->email, 'password' => 'password']);
+    $this->assertAuthenticatedAs($user);
+
+    $this->get(route('checkout.index', ['express' => 1]))
+        ->assertInertia(fn ($page) => $page
+            ->has('cart.items', 1)
+            ->where('cart.items.0.product_id', $buying->id));
+
+    $this->get(route('cart.index'))
+        ->assertInertia(fn ($page) => $page
+            ->has('cart.items', 1)
+            ->where('cart.items.0.product_id', $inCart->id));
+
+    expect(Cart::where('user_id', $user->id)->pluck('type')->sort()->values()->all())
+        ->toBe(['express', 'standard']);
+});
+
+it('the shipping quote follows the cart being checked out', function () {
+    config(['commerce.buy_now.enabled' => true]);
+
+    $inCart = buyNowProduct(['regular_price' => 1000]);
+    $buying = buyNowProduct(['regular_price' => 100000]);
+    buyNowShipping();
+    $session = ['cart_token' => 'buy-now-quote-'.uniqid()];
+
+    $this->withSession($session)->post(route('cart.add'), ['product_id' => $inCart->id, 'quantity' => 1]);
+    $this->withSession($session)->post(route('buy-now.store'), ['product_id' => $buying->id, 'quantity' => 1]);
+
+    $this->withSession($session)
+        ->postJson(route('checkout.shipping-methods'), ['country' => 'MY'])
+        ->assertJsonPath('0.order_total', 1500);
+    $this->withSession($session)
+        ->postJson(route('checkout.shipping-methods'), ['country' => 'MY', 'express' => true])
+        ->assertJsonPath('0.order_total', 100500);
 });

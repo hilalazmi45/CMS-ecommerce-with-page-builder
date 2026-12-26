@@ -17,6 +17,7 @@ import { Link, usePage } from '@inertiajs/react';
 import { X, ShoppingBag } from 'lucide-react';
 import type { PageProps, CartSummary, CartItemSummary } from '@/types';
 import { onMiniCartOpen } from '@/utils/miniCart';
+import AddonLines from '@/Components/Storefront/AddonLines';
 import { formatMoney } from '@/utils/money';
 
 // ---------------------------------------------------------------------------
@@ -59,6 +60,7 @@ function LineItem({ item, currency }: LineItemProps) {
                 {item.sku && (
                     <p className="mt-0.5 text-xs text-gray-400">SKU: {item.sku}</p>
                 )}
+                <AddonLines addons={item.addons} currency={currency} />
                 <div className="mt-1 flex items-center justify-between">
                     <span className="text-xs text-gray-500">
                         {item.quantity} × {formatMoney(item.unit_price, currency)}

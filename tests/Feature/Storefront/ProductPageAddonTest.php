@@ -152,3 +152,21 @@ it('shares commerce.buyNowEnabled mirroring the config flag', function () {
     $this->get(route('storefront.product', ['product' => $product->slug]))
         ->assertInertia(fn ($page) => $page->where('commerce.buyNowEnabled', true));
 });
+
+it('hides an option whose linked product is no longer sold', function () {
+    config(['commerce.addons.enabled' => true]);
+
+    $product = makeProductPageAddonProduct();
+    $group = makeProductPageAddonGroup($product);
+    $gone = makeProductPageAddonProduct();
+    $gone->update(['status' => 'draft']);
+    makeProductPageAddonOption($group, ['label' => 'Gone', 'linked_product_id' => $gone->id]);
+    makeProductPageAddonOption($group, ['label' => 'Sold', 'linked_product_id' => makeProductPageAddonProduct()->id]);
+    makeProductPageAddonOption($group, ['label' => 'Plain']);
+
+    $this->get(route('storefront.product', ['product' => $product->slug]))
+        ->assertInertia(fn ($page) => $page
+            ->has('addonGroups.0.options', 2)
+            ->where('addonGroups.0.options.0.label', 'Sold')
+            ->where('addonGroups.0.options.1.label', 'Plain'));
+});

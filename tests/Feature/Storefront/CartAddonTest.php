@@ -320,3 +320,43 @@ it('merging on login merges identical add-on-configured lines by summing quantit
     expect($items)->toHaveCount(1)
         ->and($items[0]->quantity)->toBe(5); // 2 + 3
 });
+
+// ─── Required groups and current prices ──────────────────────────────────────
+
+it('refuses to add a product while a required add-on group has no selection', function () {
+    config(['commerce.addons.enabled' => true]);
+
+    $product = makeCartAddonProduct();
+    makeCartAddonOption(makeCartAddonGroup($product, ['is_required' => true]));
+
+    $this->withSession(cartAddonGuestSession('required-'.uniqid()))
+        ->post(route('cart.add'), ['product_id' => $product->id, 'quantity' => 1])
+        ->assertSessionHas('error', 'Please select an option for "Warranty".');
+
+    $this->assertDatabaseMissing('cart_items', ['product_id' => $product->id]);
+});
+
+it('the cart shows the current add-on price, and none once the engine is off', function () {
+    config(['commerce.addons.enabled' => true]);
+
+    $product = makeCartAddonProduct();
+    $option = makeCartAddonOption(makeCartAddonGroup($product), ['label' => 'Extended', 'price_delta' => 9900]);
+    $token = 'repriced-'.uniqid();
+
+    $this->withSession(cartAddonGuestSession($token))
+        ->post(route('cart.add'), ['product_id' => $product->id, 'quantity' => 2, 'addon_option_ids' => [$option->id]]);
+    $cart = Cart::query()->where('session_id', $token)->firstOrFail();
+
+    $option->update(['price_delta' => 50000]);
+    $summary = app(CartService::class)->summarize($cart);
+
+    expect($summary['totals']['subtotal'])->toBe(300000)
+        ->and($summary['items'][0]['unit_price'])->toBe(150000)
+        ->and($summary['items'][0]['addons'][0]['price_delta'])->toBe(50000);
+
+    config(['commerce.addons.enabled' => false]);
+    $summary = app(CartService::class)->summarize($cart);
+
+    expect($summary['totals']['subtotal'])->toBe(200000)
+        ->and($summary['items'][0]['addons'])->toBe([]);
+});
