@@ -13,8 +13,10 @@ import (
 	"github.com/goravel/framework/contracts/database/orm"
 	"github.com/goravel/framework/contracts/database/seeder"
 	"github.com/goravel/framework/facades"
+	frameworkmail "github.com/goravel/framework/mail"
 
 	apphttp "visual-commerce/app/http"
+	"visual-commerce/app/mail"
 	"visual-commerce/bootstrap"
 	"visual-commerce/database/seeders"
 )
@@ -79,9 +81,16 @@ func run(m *testing.M) int {
 		panic(err)
 	}
 	logFile = filepath.Join(directory, "server.log")
-	facades.Mail().Fake()
+	mail.Deliver = record
 
 	return m.Run()
+}
+
+var sent []*frameworkmail.Email
+
+func record(_, _ string, email *frameworkmail.Email) error {
+	sent = append(sent, email)
+	return nil
 }
 
 // fresh empties the database and creates the roles and permissions.
@@ -89,8 +98,7 @@ func fresh(t *testing.T) {
 	t.Helper()
 
 	facades.Cache().Flush()
-	facades.Mail().Fake().Reset()
-	facades.Mail().Fake()
+	sent = nil
 
 	sqlite := facades.Config().GetString("database.default") == "sqlite"
 	tables, off, on := "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'", "PRAGMA defer_foreign_keys = ON", ""

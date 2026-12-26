@@ -110,6 +110,7 @@ func Boot() {
 		"port":     setting("MAIL_PORT", 2525),
 		"username": env("MAIL_USERNAME", ""),
 		"password": env("MAIL_PASSWORD", ""),
+		"timeout":  20, // seconds, below http.request_timeout
 		"from": map[string]any{
 			"address": env("MAIL_FROM_ADDRESS", "hello@example.com"),
 			"name":    env("MAIL_FROM_NAME", env("APP_NAME", "Laravel")),

@@ -50,8 +50,7 @@ func (trueOrFalse) Message(context.Context) string {
 	return "The :attribute field must be true or false."
 }
 
-// noDuplicates takes the list's name and marks every repeated item, where the
-// framework's distinct rule spares the first.
+// noDuplicates marks the first repeated item too, unlike distinct. Its list needs a max.
 type noDuplicates struct{}
 
 func (noDuplicates) Signature() string { return "no_duplicates" }

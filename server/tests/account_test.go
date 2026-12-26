@@ -317,7 +317,6 @@ func TestRegisterRefusals(t *testing.T) {
 func resetLink(t *testing.T, c *client, email string) string {
 	t.Helper()
 	c.post("/forgot-password", map[string]any{"email": email}).redirectsTo(t, "/previous")
-	sent := facades.Mail().Fake().Sent()
 	if len(sent) == 0 {
 		t.Fatalf("no email was sent: %v", c.errors())
 	}
@@ -325,8 +324,8 @@ func resetLink(t *testing.T, c *client, email string) string {
 	equal(t, "subject", message.Subject, "Reset Password Notification")
 	equal(t, "recipient", message.To[0], email)
 
-	link := regexp.MustCompile(regexp.QuoteMeta(appURL) + `(/reset-password/\S+)`).FindStringSubmatch(message.Text)
-	if link == nil || !strings.Contains(message.Html, "Reset Password") {
+	link := regexp.MustCompile(regexp.QuoteMeta(appURL) + `(/reset-password/\S+)`).FindStringSubmatch(string(message.Text))
+	if link == nil || !strings.Contains(string(message.HTML), "Reset Password") {
 		t.Fatalf("the email has no link: %s", message.Text)
 	}
 
@@ -432,9 +431,9 @@ func TestEmailVerification(t *testing.T) {
 	c := signedIn(t, user)
 
 	c.post("/email/verification-notification", nil).redirectsTo(t, "/previous")
-	message := facades.Mail().Fake().Sent()[0]
+	message := sent[0]
 	equal(t, "subject", message.Subject, "Verify Email Address")
-	link := regexp.MustCompile(regexp.QuoteMeta(appURL) + `(/verify-email/\S+)`).FindStringSubmatch(message.Text)[1]
+	link := regexp.MustCompile(regexp.QuoteMeta(appURL) + `(/verify-email/\S+)`).FindStringSubmatch(string(message.Text))[1]
 
 	expires := regexp.MustCompile(`expires=(\d+)`).FindStringSubmatch(link)[1]
 	c.get(strings.Replace(link, expires, expires+"0", 1)).hasStatus(t, 403)

@@ -44,6 +44,22 @@ func validate(ctx contractshttp.Context, rules map[string]string, target any) er
 		known[name] = true
 	}
 
+	input := ctx.Request().All()
+	for field := range rules {
+		list, isItem := strings.CutSuffix(field, ".*")
+		if !isItem {
+			continue
+		}
+		validator, err := facades.Validation().Make(ctx.Context(), input, map[string]any{list: rules[list]})
+		if err != nil {
+			return err
+		}
+		// Items of a refused list stay unchecked, because every item costs a query.
+		if validator.Fails() {
+			delete(withBail, field)
+		}
+	}
+
 	prepare := func(_ context.Context, data contractsvalidation.Data) error {
 		values := data.All()
 		// The framework ignores case when it fills the target, so a field with
@@ -58,7 +74,7 @@ func validate(ctx contractshttp.Context, rules map[string]string, target any) er
 
 	// Not ctx.Request().Validate: it lets database rules use ctx after the
 	// framework has given it to another request.
-	validator, err := facades.Validation().Make(ctx.Context(), ctx.Request().All(), withBail,
+	validator, err := facades.Validation().Make(ctx.Context(), input, withBail,
 		validation.Messages(messages), validation.PrepareForValidation(prepare))
 	if err != nil {
 		return err

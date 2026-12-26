@@ -109,6 +109,9 @@ func TestCartMessages(t *testing.T) {
 			"addon_option_ids.0": "The addon_option_ids.0 field has a duplicate value.",
 			"addon_option_ids.1": "The addon_option_ids.1 field has a duplicate value.",
 		}},
+		{"no item is checked in a list that is too long", map[string]any{"product_id": product.ID, "quantity": 1, "addon_option_ids": make([]int, 51)}, map[string]string{
+			"addon_option_ids": "The addon option ids field must not have more than 50 items.",
+		}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

@@ -5,10 +5,11 @@ import (
 	"bytes"
 	"context"
 	"html/template"
+	netmail "net/mail"
 	"strings"
 
-	contractsmail "github.com/goravel/framework/contracts/mail"
 	"github.com/goravel/framework/facades"
+	"github.com/goravel/framework/mail"
 
 	"visual-commerce/app/support"
 	resources "visual-commerce/resources/mail"
@@ -37,9 +38,12 @@ func (m Message) Send(ctx context.Context) error {
 		return err
 	}
 
-	return facades.Mail().To([]string{m.To}).Subject(m.Subject).
-		From(contractsmail.Address{Address: config.GetString("mail.from.address"), Name: config.GetString("mail.from.name")}).
-		Content(contractsmail.Content{Html: html, Text: m.text()}).Send()
+	sender := netmail.Address{Name: config.GetString("mail.from.name"), Address: config.GetString("mail.from.address")}
+	email := mail.NewEmail()
+	email.From, email.To, email.Subject = sender.String(), []string{m.To}, m.Subject
+	email.HTML, email.Text = []byte(html), []byte(m.text())
+
+	return Deliver(sender.Address, m.To, email)
 }
 
 func (m Message) html() (string, error) {
