@@ -355,7 +355,7 @@ function OrderSummary({
     const orderTotal = shippingMethod?.order_total ?? totals.total;
 
     return (
-        <aside className="lg:sticky lg:top-6 rounded-2xl border border-gray-100 bg-gray-50 p-6">
+        <aside className="rounded-2xl border border-gray-100 bg-gray-50 p-6">
             <h2 className="mb-4 text-base font-bold text-gray-900">
                 Order Summary
             </h2>
@@ -1369,8 +1369,9 @@ export default function Checkout({
 
                     {/* --------------------------------------------------------
                         Right column — order summary + submit
+                        The whole column sticks, below the sticky site header.
                     -------------------------------------------------------- */}
-                    <div className="space-y-6">
+                    <div className="space-y-6 lg:sticky lg:top-40 lg:self-start">
                         <OrderSummary
                             cart={cart}
                             shippingMethod={selectedMethod}
