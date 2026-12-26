@@ -59,6 +59,14 @@ func Fail(ctx contractshttp.Context, err error) contractshttp.Response {
 	return ctx.Response().String(http.StatusInternalServerError, "Server Error")
 }
 
+func Forbidden(ctx contractshttp.Context) contractshttp.AbortableResponse {
+	return ctx.Response().String(http.StatusForbidden, "This action is unauthorized.")
+}
+
+func NotFound(ctx contractshttp.Context) contractshttp.AbortableResponse {
+	return ctx.Response().String(http.StatusNotFound, "Not Found")
+}
+
 func render(ctx contractshttp.Context, component string, storefront pagebuilder.Context, props Props) ([]byte, string, error) {
 	request := ctx.Request()
 

@@ -1,6 +1,7 @@
 package support
 
 import (
+	"math"
 	"strconv"
 
 	"github.com/goravel/framework/contracts/database/orm"
@@ -43,7 +44,7 @@ type Page[T any] struct {
 // Paginate reads ?page= and loads that page of the query into rows.
 func Paginate(ctx contractshttp.Context, query orm.Query, perPage int, rows any) (current int, total int64, err error) {
 	current, err = strconv.Atoi(ctx.Request().Query("page"))
-	if err != nil || current < 1 {
+	if err != nil || current < 1 || current > math.MaxInt32 {
 		current = 1
 	}
 

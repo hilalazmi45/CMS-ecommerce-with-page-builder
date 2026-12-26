@@ -1,27 +1,34 @@
 package inertia
 
 import (
+	"errors"
 	"net/http"
-	"net/url"
 
 	contractshttp "github.com/goravel/framework/contracts/http"
 
+	"visual-commerce/app/http/auth"
 	"visual-commerce/app/support"
 )
 
 // Back returns to the page the visitor came from, never to another site.
 func Back(ctx contractshttp.Context) contractshttp.Response {
-	request := ctx.Request()
-
-	target := support.AppURL() + "/"
-	if referer, err := url.Parse(request.Header("Referer")); err == nil && referer.Host == request.Origin().Host &&
-		(referer.Scheme == "http" || referer.Scheme == "https") {
-		target = referer.String()
+	target := auth.PreviousURL(ctx)
+	if target == "" {
+		target = support.AppURL() + "/"
 	}
 
-	// Inertia repeats PUT, PATCH and DELETE on a 302.
+	return redirect(ctx, target)
+}
+
+// To redirects to a path of this site.
+func To(ctx contractshttp.Context, path string) contractshttp.AbortableResponse {
+	return redirect(ctx, support.AppURL()+path)
+}
+
+// redirect avoids 302 where Inertia would repeat the PUT, PATCH or DELETE.
+func redirect(ctx contractshttp.Context, target string) contractshttp.AbortableResponse {
 	code := http.StatusFound
-	switch request.Method() {
+	switch ctx.Request().Method() {
 	case http.MethodPut, http.MethodPatch, http.MethodDelete:
 		code = http.StatusSeeOther
 	}
@@ -29,7 +36,30 @@ func Back(ctx contractshttp.Context) contractshttp.Response {
 	return ctx.Response().Redirect(code, target)
 }
 
-func BackWithErrors(ctx contractshttp.Context, errors map[string]string) contractshttp.Response {
-	ctx.Request().Session().Flash(sessionErrors, errors)
+// Refuse goes back with the reasons for a refusal, and reports any other error.
+func Refuse(ctx contractshttp.Context, err error) contractshttp.Response {
+	var refusal interface{ Fields() map[string]string }
+	if !errors.As(err, &refusal) {
+		return Fail(ctx, err)
+	}
+
+	return BackWithErrors(ctx, refusal.Fields())
+}
+
+func BackWithErrors(ctx contractshttp.Context, messages map[string]string) contractshttp.Response {
+	FlashErrors(ctx, messages)
 	return Back(ctx)
+}
+
+func FlashErrors(ctx contractshttp.Context, messages map[string]string) {
+	ctx.Request().Session().Flash(sessionErrors, messages)
+}
+
+// Intended goes to the page the visitor wanted before signing in.
+func Intended(ctx contractshttp.Context, path string) contractshttp.Response {
+	if target := auth.PullIntended(ctx); target != "" {
+		return redirect(ctx, target)
+	}
+
+	return To(ctx, path)
 }

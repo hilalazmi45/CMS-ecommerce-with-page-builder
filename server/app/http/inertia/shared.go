@@ -7,31 +7,30 @@ import (
 	"github.com/goravel/framework/facades"
 
 	"visual-commerce/app/domain/cart"
+	"visual-commerce/app/domain/customers"
+	"visual-commerce/app/domain/identity"
 	"visual-commerce/app/domain/pagebuilder"
+	"visual-commerce/app/http/auth"
 	"visual-commerce/app/support"
 )
 
-const (
-	// SessionCartToken holds the opaque guest cart token.
-	SessionCartToken = "cart_token"
-	sessionErrors    = "errors"
-)
+const sessionErrors = "errors"
 
 var sharedNames = []string{"errors", "auth", "flash", "ziggy", "commerce", "designSystem", "storefront", "wishlist", "cart"}
 
 func shared(ctx contractshttp.Context, storefront pagebuilder.Context) Props {
 	request := ctx.Request()
-	session := request.Session()
+	current := request.Session()
 	requestContext := request.Origin().Context()
+	actor := auth.User(ctx)
 
 	return Props{
 		"errors": Lazy(func() (any, error) {
-			return session.Get(sessionErrors, map[string]any{}), nil
+			return current.Get(sessionErrors, map[string]any{}), nil
 		}),
-		// Every visitor is a guest until login is ported.
-		"auth": map[string]any{"user": nil, "roles": []string{}, "permissions": []string{}, "isSuperAdmin": false},
+		"auth": identity.NewAuthResource(actor),
 		"flash": Lazy(func() (any, error) {
-			return map[string]any{"success": session.Get("success"), "error": session.Get("error")}, nil
+			return map[string]any{"success": current.Get("success"), "error": current.Get("error")}, nil
 		}),
 		"ziggy": Lazy(func() (any, error) {
 			config := ziggy()
@@ -49,15 +48,24 @@ func shared(ctx contractshttp.Context, storefront pagebuilder.Context) Props {
 
 			return map[string]any{"header": header, "footer": footer}, err
 		}),
-		"wishlist": map[string]any{"count": 0, "product_ids": []uint64{}},
+		"wishlist": Lazy(func() (any, error) {
+			ids := []uint64{}
+			if actor != nil {
+				var err error
+				if ids, err = customers.WishlistProducts(requestContext, actor.User.ID); err != nil {
+					return nil, err
+				}
+			}
+
+			return map[string]any{"count": len(ids), "product_ids": ids}, nil
+		}),
 		"cart": Lazy(func() (any, error) {
-			token, _ := session.Get(SessionCartToken).(string)
-			current, err := cart.ForGuest(requestContext, token, false)
+			found, err := cart.Find(requestContext, auth.CartOwner(ctx), false)
 			if err != nil {
 				return nil, err
 			}
 
-			return cart.Summarise(requestContext, current, support.AppURL())
+			return cart.Summarise(requestContext, found, support.AppURL())
 		}),
 	}
 }

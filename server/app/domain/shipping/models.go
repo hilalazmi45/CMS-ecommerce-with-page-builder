@@ -35,8 +35,8 @@ func (ZoneMethod) TableName() string { return "shipping_zone_methods" }
 type PickupLocation struct {
 	ID           uint64
 	Name         string
-	AddressLine1 string
-	AddressLine2 *string
+	AddressLine1 string  `gorm:"column:address_line_1"`
+	AddressLine2 *string `gorm:"column:address_line_2"`
 	City         string
 	State        *string
 	Postcode     *string

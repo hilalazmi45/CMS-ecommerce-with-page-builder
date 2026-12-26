@@ -19,7 +19,8 @@ const (
 // FieldError is a refusal to show next to one form field.
 type FieldError struct{ Field, Message string }
 
-func (e *FieldError) Error() string { return e.Message }
+func (e *FieldError) Error() string             { return e.Message }
+func (e *FieldError) Fields() map[string]string { return map[string]string{e.Field: e.Message} }
 
 type RoleInput struct {
 	Name, Slug    string

@@ -26,6 +26,9 @@ type User struct {
 
 func (User) TableName() string { return "users" }
 
+// CanSignIn is false for whoever is deactivated or must first choose a new password.
+func (u *User) CanSignIn() bool { return u.IsActive && !u.MustChangePassword }
+
 type Role struct {
 	ID           uint64
 	Ulid         string

@@ -44,14 +44,13 @@ func NewActor(ctx context.Context, user *User) (*Actor, error) {
 		return actor, err
 	}
 
-	ids := make([]any, 0, len(actor.Roles))
+	ids := make([]uint64, 0, len(actor.Roles))
 	for _, role := range actor.Roles {
 		ids = append(ids, role.ID)
 	}
-	err = query(ctx).Table("permissions").Distinct().
-		Join("inner join permission_role on permission_role.permission_id = permissions.id").
-		WhereIn("permission_role.role_id", ids).OrderBy("permissions.code").
-		Pluck("permissions.code", &actor.Permissions)
+	err = query(ctx).Raw("SELECT DISTINCT permissions.code FROM permissions "+
+		"INNER JOIN permission_role ON permission_role.permission_id = permissions.id "+
+		"WHERE permission_role.role_id IN ? ORDER BY permissions.code", ids).Scan(&actor.Permissions)
 
 	return actor, err
 }

@@ -133,3 +133,34 @@ func deletedAt(at gorm.DeletedAt) *time.Time {
 
 	return &at.Time
 }
+
+// AuthResource tells every page who is signed in and what they may do.
+type AuthResource struct {
+	User         *AuthUser `json:"user"`
+	Roles        []string  `json:"roles"`
+	Permissions  []string  `json:"permissions"`
+	IsSuperAdmin bool      `json:"isSuperAdmin"`
+}
+
+type AuthUser struct {
+	ID    uint64 `json:"id"`
+	Ulid  string `json:"ulid"`
+	Name  string `json:"name"`
+	Email string `json:"email"`
+}
+
+func NewAuthResource(actor *Actor) AuthResource {
+	resource := AuthResource{Roles: []string{}, Permissions: []string{}}
+	if actor == nil {
+		return resource
+	}
+
+	user := actor.User
+	resource.User = &AuthUser{ID: user.ID, Ulid: user.Ulid, Name: user.Name, Email: user.Email}
+	for _, role := range actor.Roles {
+		resource.Roles = append(resource.Roles, role.Slug)
+	}
+	resource.Permissions, resource.IsSuperAdmin = actor.Permissions, actor.IsSuperAdmin()
+
+	return resource
+}

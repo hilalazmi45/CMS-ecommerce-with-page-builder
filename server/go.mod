@@ -10,6 +10,7 @@ require (
 	github.com/goravel/sqlite v1.19.0
 	github.com/ncruces/go-sqlite3 v0.35.5
 	github.com/oklog/ulid/v2 v2.1.2
+	golang.org/x/text v0.45.0
 	gorm.io/gorm v1.31.2
 )
 
@@ -143,7 +144,6 @@ require (
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/term v0.49.0 // indirect
-	golang.org/x/text v0.45.0 // indirect
 	golang.org/x/tools v0.54.0 // indirect
 	google.golang.org/genproto/googleapis/api v0.0.0-20261202194610-22e8acf14972 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261202194610-22e8acf14972 // indirect

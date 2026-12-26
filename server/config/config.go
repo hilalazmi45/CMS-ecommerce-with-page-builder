@@ -12,6 +12,7 @@ import (
 	mysqlfacades "github.com/goravel/mysql/facades"
 	sqlitefacades "github.com/goravel/sqlite/facades"
 
+	"visual-commerce/app/http/session"
 	"visual-commerce/app/support"
 )
 
@@ -22,7 +23,7 @@ func Boot() {
 	config.Add("app", map[string]any{
 		"name":            env("APP_NAME", "Laravel"),
 		"env":             env("APP_ENV", "production"),
-		"debug":           config.Env("APP_DEBUG", false),
+		"debug":           setting("APP_DEBUG", false),
 		"timezone":        "UTC",
 		"locale":          env("APP_LOCALE", "en"),
 		"fallback_locale": "en",
@@ -53,7 +54,7 @@ func Boot() {
 		"channels": map[string]any{
 			"stack": map[string]any{"driver": "stack", "channels": []string{"single"}},
 			"single": map[string]any{
-				"driver": "single", "path": path.Storage("logs/server.log"),
+				"driver": "single", "path": env("LOG_FILE", path.Storage("logs/server.log")),
 				"level": env("LOG_LEVEL", "debug"), "print": true,
 			},
 		},
@@ -61,7 +62,7 @@ func Boot() {
 
 	config.Add("hashing", map[string]any{
 		"driver": "bcrypt",
-		"bcrypt": map[string]any{"rounds": config.Env("BCRYPT_ROUNDS", 12)},
+		"bcrypt": map[string]any{"rounds": setting("BCRYPT_ROUNDS", 12)},
 	})
 
 	config.Add("auth", map[string]any{
@@ -74,7 +75,7 @@ func Boot() {
 
 	config.Add("cache", map[string]any{
 		"default": "memory",
-		"stores":  map[string]any{"memory": map[string]any{"driver": "memory"}},
+		"stores":  map[string]any{"memory": map[string]any{"driver": "custom", "via": support.NewMemoryCache}},
 		"prefix":  "visual_commerce_cache",
 	})
 
@@ -94,8 +95,8 @@ func Boot() {
 			},
 		},
 		"pool": map[string]any{
-			"max_idle_conns":    config.Env("DB_MAX_IDLE_CONNS", 25),
-			"max_open_conns":    config.Env("DB_MAX_OPEN_CONNS", 50),
+			"max_idle_conns":    setting("DB_MAX_IDLE_CONNS", 25),
+			"max_open_conns":    setting("DB_MAX_OPEN_CONNS", 50),
 			"conn_max_idletime": 300,
 			"conn_max_lifetime": 1800,
 		},
@@ -106,7 +107,7 @@ func Boot() {
 	config.Add("mail", map[string]any{
 		"mailer":   env("MAIL_MAILER", "log"),
 		"host":     env("MAIL_HOST", "127.0.0.1"),
-		"port":     config.Env("MAIL_PORT", 2525),
+		"port":     setting("MAIL_PORT", 2525),
 		"username": env("MAIL_USERNAME", ""),
 		"password": env("MAIL_PASSWORD", ""),
 		"from": map[string]any{
@@ -125,16 +126,16 @@ func Boot() {
 		"drivers": map[string]any{
 			"database": map[string]any{
 				"driver": "custom",
-				"via":    func() (contractssession.Driver, error) { return support.NewDatabaseSession(), nil },
+				"via":    func() (contractssession.Driver, error) { return session.Store{}, nil },
 			},
 		},
-		"lifetime":    config.Env("SESSION_LIFETIME", 120),
+		"lifetime":    setting("SESSION_LIFETIME", 120),
 		"gc_interval": 30,
 		"cookie":      env("SESSION_COOKIE", "visual-commerce-session"),
 		"path":        env("SESSION_PATH", "/"),
 		"domain":      env("SESSION_DOMAIN", ""),
-		"secure":      config.Env("SESSION_SECURE_COOKIE", config.GetString("app.env") == "production"),
-		"http_only":   config.Env("SESSION_HTTP_ONLY", true),
+		"secure":      setting("SESSION_SECURE_COOKIE", config.GetString("app.env") == "production"),
+		"http_only":   setting("SESSION_HTTP_ONLY", true),
 		"same_site":   env("SESSION_SAME_SITE", "lax"),
 	})
 
@@ -145,10 +146,10 @@ func Boot() {
 	})
 
 	config.Add("inertia", map[string]any{
-		"ssr":             config.Env("INERTIA_SSR_ENABLED", true),
+		"ssr":             setting("INERTIA_SSR_ENABLED", true),
 		"ssr_url":         env("INERTIA_SSR_URL", "http://127.0.0.1:13714") + "/render",
-		"ssr_timeout_ms":  config.Env("INERTIA_SSR_TIMEOUT_MS", 1500),
-		"ssr_concurrency": config.Env("INERTIA_SSR_CONCURRENCY", 32),
+		"ssr_timeout_ms":  setting("INERTIA_SSR_TIMEOUT_MS", 1500),
+		"ssr_concurrency": setting("INERTIA_SSR_CONCURRENCY", 32),
 	})
 
 	config.Add("seeder", map[string]any{
@@ -159,18 +160,23 @@ func Boot() {
 
 	config.Add("commerce", map[string]any{
 		"currency": env("COMMERCE_CURRENCY", "MYR"),
-		"addons":   map[string]any{"enabled": config.Env("COMMERCE_ADDONS_ENABLED", false)},
-		"buy_now":  map[string]any{"enabled": config.Env("COMMERCE_BUY_NOW_ENABLED", false)},
+		"addons":   map[string]any{"enabled": setting("COMMERCE_ADDONS_ENABLED", false)},
+		"buy_now":  map[string]any{"enabled": setting("COMMERCE_BUY_NOW_ENABLED", false)},
 	})
 }
 
-// env treats the literal "null" as unset, as Laravel does.
-func env(key, fallback string) string {
-	value, _ := facades.Config().Env(key, fallback).(string)
+// setting treats "null" and empty values as unset, as Laravel does.
+func setting(key string, fallback any) any {
+	value := facades.Config().Env(key, fallback)
 	if value == "null" || value == "" {
 		return fallback
 	}
 
+	return value
+}
+
+func env(key, fallback string) string {
+	value, _ := setting(key, fallback).(string)
 	return value
 }
 

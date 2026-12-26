@@ -61,8 +61,8 @@ type OrderAddress struct {
 	FirstName string
 	LastName  string
 	Company   *string
-	Address1  string
-	Address2  *string
+	Address1  string  `gorm:"column:address_1"`
+	Address2  *string `gorm:"column:address_2"`
 	City      string
 	State     *string
 	Postcode  *string

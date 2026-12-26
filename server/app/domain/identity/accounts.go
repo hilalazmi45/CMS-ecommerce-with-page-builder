@@ -71,6 +71,27 @@ func ChangeOwnPassword(ctx context.Context, user *User, password string) error {
 	return err
 }
 
+// UpdateProfile asks for a new email address to be verified again.
+func UpdateProfile(ctx context.Context, user *User, name, email string) error {
+	values := map[string]any{"name": name, "email": email}
+	if email != user.Email {
+		values["email_verified_at"] = nil
+	}
+	_, err := query(ctx).Model(&User{}).Where("id", user.ID).Update(values)
+
+	return err
+}
+
+func VerifyEmail(ctx context.Context, user *User) error {
+	_, err := query(ctx).Model(&User{}).Where("id", user.ID).Update("email_verified_at", support.Now())
+	return err
+}
+
+func DeleteOwnAccount(ctx context.Context, user *User) error {
+	_, err := query(ctx).Where("id", user.ID).Delete(&User{})
+	return err
+}
+
 // RememberToken returns the token behind "remember me", creating it when needed.
 func RememberToken(ctx context.Context, user *User) (string, error) {
 	if user.RememberToken != nil && *user.RememberToken != "" {
