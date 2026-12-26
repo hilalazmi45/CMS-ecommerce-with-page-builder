@@ -65,7 +65,6 @@ Carried forward:
 ## Noticed, not fixed
 
 - Selling a bundle add-on does not reduce the linked product's stock. The admin form cannot link products yet.
-- On desktop checkout, the sticky order summary covers the Place Order button once the page is scrolled.
 - A "free shipping" method with a cost shows "Free", but the cost is charged and included in the total.
 
 ## Key paths
