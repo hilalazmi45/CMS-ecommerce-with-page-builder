@@ -1,3 +1,5 @@
+import { useRef } from 'react';
+import { Link } from '@inertiajs/react';
 import { registerWidget } from '../registry';
 import type {
     WidgetDefinition,
@@ -7,10 +9,21 @@ import type {
 } from '../types';
 import type { StorefrontProduct } from '../render/StorefrontContext';
 
-// ─── Reusable card component ─────────────────────────────────────────────────
+// ─── Reusable card component (Woodmart "standard" product loop parity) ────────
 
+/**
+ * Renders a single product card matching the Woodmart Elementor "Products"
+ * element: image with hover swap to the second gallery image, sale / featured
+ * labels, category label, a title linking to the product detail page, star
+ * rating, and price (sale price shown in red).
+ */
 export function ProductCard({ product }: { product: StorefrontProduct }) {
-    const featuredImage = product.images?.find((img) => img.is_featured) ?? product.images?.[0];
+    const productUrl = route('storefront.product', { product: product.slug });
+    const images = product.images ?? [];
+    const featuredImage = images.find((img) => img.is_featured) ?? images[0];
+    // Second image is revealed on hover (Woodmart grid_gallery hover).
+    const hoverImage = images.find((img) => img.id !== featuredImage?.id) ?? null;
+
     const regular = product.regular_price;
     const sale = product.sale_price;
     const effectiveCents = sale !== null && sale !== undefined ? sale : (regular ?? 0);
@@ -26,86 +39,163 @@ export function ProductCard({ product }: { product: StorefrontProduct }) {
         isOnSale && regularPriceRM
             ? Math.round(((regularPriceRM - effectivePriceRM) / regularPriceRM) * 100)
             : 0;
-    const sCoin = Math.floor(effectivePriceRM);
+    const outOfStock = product.stock_status === 'outofstock';
+    const category = product.categories?.[0];
+    const rating = typeof product.rating === 'number' ? product.rating : null;
+    const reviewCount = typeof product.review_count === 'number' ? product.review_count : 0;
 
     return (
-        <div className="group relative flex flex-col rounded-lg border border-gray-100 bg-white p-3 shadow-sm transition-shadow hover:shadow-md">
-            {/* Discount badge */}
-            {isOnSale && discountPct > 0 && (
-                <span className="absolute left-2 top-2 z-10 rounded bg-red-500 px-1.5 py-0.5 text-xs font-bold text-white">
-                    -{discountPct}%
-                </span>
-            )}
+        <div className="wd-product group relative flex flex-col text-left">
+            {/* ── Thumbnail ─────────────────────────────────────────────── */}
+            <Link
+                href={productUrl}
+                className="wd-product-thumb relative mb-3 block aspect-square w-full overflow-hidden rounded-md bg-gray-50"
+            >
+                {/* Labels (top-left) */}
+                <div className="pointer-events-none absolute left-2 top-2 z-10 flex flex-col gap-1">
+                    {isOnSale && discountPct > 0 && (
+                        <span className="rounded-sm bg-rose-500 px-2 py-0.5 text-[11px] font-semibold leading-none text-white">
+                            -{discountPct}%
+                        </span>
+                    )}
+                    {product.is_featured && !isOnSale && (
+                        <span className="rounded-sm bg-emerald-500 px-2 py-0.5 text-[11px] font-semibold leading-none text-white">
+                            Featured
+                        </span>
+                    )}
+                    {outOfStock && (
+                        <span className="rounded-sm bg-gray-700 px-2 py-0.5 text-[11px] font-semibold leading-none text-white">
+                            Out of stock
+                        </span>
+                    )}
+                </div>
 
-            {/* Product image */}
-            <div className="mb-3 aspect-square w-full overflow-hidden rounded-md bg-gray-50">
+                {/* Base + hover image */}
                 {featuredImage ? (
-                    <img
-                        src={featuredImage.url}
-                        alt={featuredImage.alt ?? product.name}
-                        className="h-full w-full object-contain transition-transform group-hover:scale-105"
-                    />
+                    <>
+                        <img
+                            src={featuredImage.url}
+                            alt={featuredImage.alt ?? product.name}
+                            loading="lazy"
+                            className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-300 ${
+                                hoverImage ? 'group-hover:opacity-0' : 'group-hover:scale-105'
+                            }`}
+                        />
+                        {hoverImage && (
+                            <img
+                                src={hoverImage.url}
+                                alt={hoverImage.alt ?? product.name}
+                                loading="lazy"
+                                className="absolute inset-0 h-full w-full object-contain opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+                            />
+                        )}
+                    </>
                 ) : (
-                    <div className="flex h-full w-full items-center justify-center text-gray-300 text-4xl">
+                    <div className="flex h-full w-full items-center justify-center text-4xl text-gray-300">
                         🛍
                     </div>
                 )}
-            </div>
+            </Link>
 
-            {/* Brand */}
-            {product.brand && (
-                <span className="mb-0.5 text-xs font-medium uppercase tracking-wide text-gray-400">
-                    {product.brand.name}
+            {/* ── Info ──────────────────────────────────────────────────── */}
+            {category && (
+                <span className="mb-1 text-[11px] font-medium uppercase tracking-wide text-gray-400">
+                    {category.name}
                 </span>
             )}
 
-            {/* Product name */}
-            <p className="mb-2 line-clamp-2 flex-1 text-sm font-medium text-gray-800 leading-snug">
-                {product.name}
-            </p>
+            <Link href={productUrl} className="mb-1 block">
+                <p className="line-clamp-2 text-sm font-normal leading-snug text-gray-800 transition-colors hover:text-blue-700">
+                    {product.name}
+                </p>
+            </Link>
 
-            {/* Price block */}
-            <div className="mb-2">
-                {isOnSale && regularPriceRM !== null && (
-                    <div className="text-xs text-gray-400 line-through">
-                        RM {regularPriceRM.toFixed(2)}
-                    </div>
-                )}
-                <div className="whitespace-nowrap text-base font-bold text-blue-700">
-                    RM {effectivePriceRM.toFixed(2)}
-                </div>
-            </div>
-
-            {/* S-Coin chip */}
-            {sCoin > 0 && (
-                <div className="mb-2 inline-flex w-fit items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700">
-                    ✦ {sCoin} S-Coin
+            {/* Rating (only when the backend supplies it) */}
+            {rating !== null && (
+                <div className="mb-1 flex items-center gap-1" aria-label={`Rated ${rating} out of 5`}>
+                    <span className="text-sm leading-none text-amber-400" aria-hidden="true">
+                        {'★★★★★'.slice(0, Math.round(rating))}
+                        <span className="text-gray-300">{'★★★★★'.slice(Math.round(rating))}</span>
+                    </span>
+                    {reviewCount > 0 && <span className="text-[11px] text-gray-400">({reviewCount})</span>}
                 </div>
             )}
 
-            {/* Action row */}
-            <div className="mt-auto flex items-center gap-1.5">
-                <button
-                    onClick={(e) => e.preventDefault()}
-                    className="flex-1 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-blue-700"
-                >
-                    Add to Cart
-                </button>
-                <button
-                    onClick={(e) => e.preventDefault()}
-                    title="Wishlist"
-                    className="flex h-7 w-7 items-center justify-center rounded-md border border-gray-200 text-gray-400 transition-colors hover:border-red-300 hover:text-red-500"
-                >
-                    ♡
-                </button>
-                <button
-                    onClick={(e) => e.preventDefault()}
-                    title="Compare"
-                    className="flex h-7 w-7 items-center justify-center rounded-md border border-gray-200 text-gray-400 transition-colors hover:border-blue-300 hover:text-blue-500"
-                >
-                    ⇄
-                </button>
+            {/* Price */}
+            <div className="mb-2 flex items-baseline gap-2">
+                <span className={`text-base font-bold ${isOnSale ? 'text-red-600' : 'text-gray-900'}`}>
+                    RM {effectivePriceRM.toFixed(2)}
+                </span>
+                {isOnSale && regularPriceRM !== null && (
+                    <span className="text-xs text-gray-400 line-through">RM {regularPriceRM.toFixed(2)}</span>
+                )}
             </div>
+        </div>
+    );
+}
+
+// ─── Carousel wrapper (Woodmart "Products" carousel parity) ───────────────────
+
+/**
+ * Horizontal, scroll-snapping product carousel with prev/next controls.
+ * Item width tracks the desktop `columns` count and collapses on tablet/mobile,
+ * mirroring the responsive grid helper. SSR-safe: scrolling only runs in a
+ * client event handler.
+ */
+export function ProductCarousel({
+    id,
+    products,
+    columns,
+    gap = '16px',
+}: {
+    id: string;
+    products: StorefrontProduct[];
+    columns: number;
+    gap?: string;
+}) {
+    const trackRef = useRef<HTMLDivElement>(null);
+    const cols = Math.max(1, columns || 1);
+    const cls = `pb-carousel-${id}`;
+    const css =
+        `.${cls}-track{display:flex;gap:${gap};overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none;-ms-overflow-style:none;}` +
+        `.${cls}-track::-webkit-scrollbar{display:none;}` +
+        `.${cls}-track>*{flex:0 0 calc((100% - ${cols - 1} * ${gap}) / ${cols});scroll-snap-align:start;}` +
+        `@media (max-width:1024px){.${cls}-track>*{flex-basis:calc((100% - 2 * ${gap}) / 3);}}` +
+        `@media (max-width:640px){.${cls}-track>*{flex-basis:calc((100% - ${gap}) / 2);}}`;
+
+    const scroll = (dir: -1 | 1) => {
+        const el = trackRef.current;
+        if (el) el.scrollBy({ left: dir * el.clientWidth * 0.85, behavior: 'smooth' });
+    };
+
+    return (
+        <div className="relative">
+            <style>{css}</style>
+            <div ref={trackRef} className={`${cls}-track`}>
+                {products.map((product) => (
+                    <ProductCard key={product.id} product={product} />
+                ))}
+            </div>
+            {products.length > cols && (
+                <>
+                    <button
+                        type="button"
+                        onClick={() => scroll(-1)}
+                        aria-label="Previous products"
+                        className="absolute -left-3 top-[38%] z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white text-lg text-gray-700 shadow-md transition-colors hover:bg-gray-900 hover:text-white"
+                    >
+                        ‹
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => scroll(1)}
+                        aria-label="Next products"
+                        className="absolute -right-3 top-[38%] z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white text-lg text-gray-700 shadow-md transition-colors hover:bg-gray-900 hover:text-white"
+                    >
+                        ›
+                    </button>
+                </>
+            )}
         </div>
     );
 }
@@ -114,7 +204,7 @@ export function ProductCard({ product }: { product: StorefrontProduct }) {
 
 function PlaceholderCard() {
     return (
-        <div className="flex flex-col rounded-lg border border-gray-100 bg-white p-3">
+        <div className="flex flex-col">
             <div className="mb-3 aspect-square w-full rounded-md bg-gray-100" />
             <div className="mb-1 h-2.5 w-1/4 rounded bg-gray-200" />
             <div className="mb-2 h-3 w-3/4 rounded bg-gray-200" />

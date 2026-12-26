@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace App\Domain\Cart\Services;
 
+use App\Domain\Addons\Exceptions\AddonValidationException;
+use App\Domain\Addons\Models\ProductAddonOption;
+use App\Domain\Addons\Services\AddonConfigurationValidator;
+use App\Domain\Addons\ValueObjects\AddonConfiguration;
 use App\Domain\Cart\Exceptions\CartException;
 use App\Domain\Cart\Models\Cart;
 use App\Domain\Cart\Models\CartItem;
@@ -18,6 +22,7 @@ use App\Domain\Promotions\Exceptions\CouponException;
 use App\Domain\Promotions\Models\Coupon;
 use App\Domain\Promotions\Services\CouponService;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
 class CartService
@@ -25,19 +30,37 @@ class CartService
     public function __construct(
         private readonly OrderService $orderService,
         private readonly CouponService $couponService,
+        private readonly AddonConfigurationValidator $addonValidator,
     ) {}
 
     /**
-     * Resolve the active cart for a user or guest session.
+     * Resolve the shopper's standard cart for a user or guest session.
      *
      * For authenticated users, the cart is keyed by user_id. For guests, it
      * is keyed by session_id (the opaque cart token). A new cart is only
-     * created when $create is true.
+     * created when $create is true. Never returns an express cart — see
+     * resolveExpress() for the Buy Now flow's isolated single-intent cart.
      */
     public function resolve(?User $user, ?string $sessionToken, bool $create = false): ?Cart
     {
+        return $this->resolveByType('standard', $user, $sessionToken, $create);
+    }
+
+    /**
+     * Resolve the shopper's express cart — an isolated, single-intent cart
+     * used by the Buy Now flow so it never reads from or writes to the
+     * shopper's real shopping cart. Keyed the same way as resolve() (by
+     * user_id or session token) but scoped to type='express'.
+     */
+    public function resolveExpress(?User $user, ?string $expressToken, bool $create = false): ?Cart
+    {
+        return $this->resolveByType('express', $user, $expressToken, $create);
+    }
+
+    private function resolveByType(string $type, ?User $user, ?string $token, bool $create): ?Cart
+    {
         if ($user !== null) {
-            $cart = Cart::query()->where('user_id', $user->id)->first();
+            $cart = Cart::query()->where('user_id', $user->id)->where('type', $type)->first();
 
             if ($cart !== null || ! $create) {
                 return $cart;
@@ -46,10 +69,11 @@ class CartService
             return Cart::create([
                 'user_id' => $user->id,
                 'session_id' => null,
+                'type' => $type,
             ]);
         }
 
-        if ($sessionToken === null) {
+        if ($token === null) {
             if (! $create) {
                 return null;
             }
@@ -58,7 +82,7 @@ class CartService
             return null;
         }
 
-        $cart = Cart::query()->where('session_id', $sessionToken)->first();
+        $cart = Cart::query()->where('session_id', $token)->where('type', $type)->first();
 
         if ($cart !== null || ! $create) {
             return $cart;
@@ -66,22 +90,33 @@ class CartService
 
         return Cart::create([
             'user_id' => null,
-            'session_id' => $sessionToken,
+            'session_id' => $token,
+            'type' => $type,
         ]);
     }
 
     /**
-     * Add a product (and optional variation) to the cart.
+     * Add a product (and optional variation and add-on selection) to the cart.
      *
-     * Deduplicates: if a matching line already exists its quantity is
-     * incremented. Stock is validated against the new total quantity, but
-     * stock is NOT reserved — reservation happens at checkout.
+     * Deduplicates on product + variation + add-on configuration: if a line
+     * with an identical selection already exists its quantity is
+     * incremented; a different add-on selection creates a separate line.
+     * Stock is validated against the new total quantity, but stock is NOT
+     * reserved — reservation happens at checkout.
      *
-     * @throws CartException if the product is inactive or quantity is < 1
+     * @param  list<int>  $addonOptionIds  Ignored unless commerce.addons.enabled.
+     *
+     * @throws CartException if the product is inactive, quantity is < 1, or a variable product has no variation
      * @throws InsufficientStockException if managed stock is insufficient
+     * @throws AddonValidationException if an add-on selection is invalid or a required one is missing
      */
-    public function add(Cart $cart, int $productId, int $quantity, ?int $variationId = null): CartItem
-    {
+    public function add(
+        Cart $cart,
+        int $productId,
+        int $quantity,
+        ?int $variationId = null,
+        array $addonOptionIds = [],
+    ): CartItem {
         if ($quantity < 1) {
             throw new CartException('Quantity must be at least 1.');
         }
@@ -102,13 +137,22 @@ class CartService
             if ($variation === null || ! $variation->is_active) {
                 throw new CartException('Product variation is not available.');
             }
+        } elseif ($product->isVariable()) {
+            throw new CartException('Please choose a product option first.');
         }
+
+        $addonConfig = config('commerce.addons.enabled')
+            ? $this->addonValidator->validateAndBuild($product, $addonOptionIds)
+            : AddonConfiguration::empty();
+
+        $fingerprint = $addonConfig->fingerprint();
 
         // Determine the existing quantity so we can validate total.
         $existing = CartItem::query()
             ->where('cart_id', $cart->id)
             ->where('product_id', $productId)
             ->where('variation_id', $variationId)
+            ->where('addon_fingerprint', $fingerprint)
             ->first();
 
         $existingQty = $existing !== null ? $existing->quantity : 0;
@@ -128,6 +172,9 @@ class CartService
             'product_id' => $productId,
             'variation_id' => $variationId,
             'quantity' => $quantity,
+            'addon_config' => $addonConfig->toSnapshot(),
+            'addon_fingerprint' => $fingerprint,
+            'addon_price_delta' => $addonConfig->totalPriceDelta(),
         ]);
     }
 
@@ -176,7 +223,7 @@ class CartService
             return;
         }
 
-        $guestCart = Cart::query()->where('session_id', $sessionToken)->first();
+        $guestCart = $this->resolve(null, $sessionToken);
 
         if ($guestCart === null) {
             return;
@@ -184,8 +231,7 @@ class CartService
 
         DB::transaction(function () use ($user, $guestCart): void {
             // Find or create the user's cart.
-            $userCart = Cart::query()->where('user_id', $user->id)->first()
-                ?? Cart::create(['user_id' => $user->id, 'session_id' => null]);
+            $userCart = $this->resolve($user, null, create: true);
 
             $guestCart->load(['items.product', 'items.variation']);
 
@@ -201,6 +247,7 @@ class CartService
                     ->where('cart_id', $userCart->id)
                     ->where('product_id', $guestItem->product_id)
                     ->where('variation_id', $guestItem->variation_id)
+                    ->where('addon_fingerprint', $guestItem->addon_fingerprint)
                     ->first();
 
                 $requestedQty = $existing !== null
@@ -227,11 +274,32 @@ class CartService
                         'product_id' => $guestItem->product_id,
                         'variation_id' => $guestItem->variation_id,
                         'quantity' => $requestedQty,
+                        'addon_config' => $guestItem->addon_config,
+                        'addon_fingerprint' => $guestItem->addon_fingerprint,
+                        'addon_price_delta' => $guestItem->addon_price_delta,
                     ]);
                 }
             }
 
             $guestCart->delete();
+        });
+    }
+
+    /**
+     * Hand a guest's Buy Now cart to the user on login, replacing any older
+     * express cart they had. A guest express cart without items changes nothing.
+     */
+    public function claimExpressOnLogin(User $user, ?string $expressToken): void
+    {
+        $guestCart = $this->resolveExpress(null, $expressToken);
+
+        if ($guestCart === null || $guestCart->items()->doesntExist()) {
+            return;
+        }
+
+        DB::transaction(function () use ($user, $guestCart): void {
+            $this->resolveExpress($user, null)?->delete();
+            $guestCart->update(['user_id' => $user->id, 'session_id' => null]);
         });
     }
 
@@ -296,6 +364,8 @@ class CartService
         $lineItems = [];
         $couponLines = [];
         $itemRows = [];
+        $subtotalMinor = 0;
+        $addonsByItem = $this->currentAddons($items);
 
         foreach ($items as $cartItem) {
             $product = $cartItem->product;
@@ -305,8 +375,10 @@ class CartService
                 continue;
             }
 
-            $unitPrice = $this->unitPriceFor($product, $variation);
+            $addons = $addonsByItem[$cartItem->id] ?? [];
+            $unitPrice = $this->unitPriceFor($product, $variation, array_sum(array_column($addons, 'price_delta')));
             $lineItems[] = new LineItem($unitPrice, $cartItem->quantity);
+            $subtotalMinor += $unitPrice->multiply($cartItem->quantity)->minor;
 
             // Build a CouponLineItem for per-line discount eligibility checks.
             $categoryIds = $product->categories->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
@@ -332,11 +404,9 @@ class CartService
                 'line_total' => $unitPrice->multiply($cartItem->quantity)->minor,
                 'image' => $image ?: null,
                 'url' => route('storefront.product', ['product' => $product->slug]),
+                'addons' => $addons,
             ];
         }
-
-        // Compute subtotal for coupon validation (sum of line totals before discount).
-        $subtotalMinor = $this->subtotalMinor($cart);
 
         // Resolve coupon discount.
         $discountMinor = 0;
@@ -424,9 +494,11 @@ class CartService
     private function subtotalMinor(Cart $cart): int
     {
         $cart->loadMissing(['items.product', 'items.product.categories', 'items.product.variations', 'items.variation']);
+        $addonsByItem = $this->currentAddons($cart->items);
         $total = 0;
         foreach ($cart->items as $item) {
-            $unitPrice = $this->unitPriceFor($item->product, $item->variation);
+            $addonDelta = array_sum(array_column($addonsByItem[$item->id] ?? [], 'price_delta'));
+            $unitPrice = $this->unitPriceFor($item->product, $item->variation, $addonDelta);
             $total += $unitPrice->minor * $item->quantity;
         }
 
@@ -434,12 +506,49 @@ class CartService
     }
 
     /**
+     * Each line's add-ons at today's option prices, so the cart shows what
+     * checkout will charge. Empty while the add-on engine is off.
+     *
+     * @param  Collection<int, CartItem>  $items
+     * @return array<int, list<array{group_name: string, option_label: string, price_delta: int}>>
+     */
+    private function currentAddons(Collection $items): array
+    {
+        if (! config('commerce.addons.enabled')) {
+            return [];
+        }
+
+        $optionIds = $items
+            ->flatMap(fn (CartItem $item): array => array_column($item->addon_config ?? [], 'option_id'))
+            ->unique();
+        $prices = $optionIds->isEmpty()
+            ? collect()
+            : ProductAddonOption::query()->whereIn('id', $optionIds)->pluck('price_delta', 'id');
+
+        $addons = [];
+        foreach ($items as $item) {
+            $addons[$item->id] = array_map(
+                fn (array $row): array => [
+                    'group_name' => (string) ($row['group_name'] ?? ''),
+                    'option_label' => (string) ($row['option_label'] ?? ''),
+                    'price_delta' => (int) ($prices[$row['option_id'] ?? 0] ?? $row['price_delta'] ?? 0),
+                ],
+                $item->addon_config ?? [],
+            );
+        }
+
+        return $addons;
+    }
+
+    /**
      * Resolve the server-authoritative unit price for a cart line.
      *
      * Variation price takes precedence over the product effective price.
-     * Falls back to regular_price when sale_price is not set.
+     * Falls back to regular_price when sale_price is not set. The add-on
+     * delta comes from currentAddons(); order placement validates the
+     * selection again before charging it.
      */
-    private function unitPriceFor(Product $product, ?ProductVariation $variation): Money
+    private function unitPriceFor(Product $product, ?ProductVariation $variation, int $addonPriceDelta = 0): Money
     {
         $currency = config('commerce.currency');
 
@@ -449,7 +558,9 @@ class CartService
             $minor = $product->effective_price ?? $product->regular_price;
         }
 
-        return Money::of((int) ($minor ?? 0), $currency);
+        $minor = (int) ($minor ?? 0) + $addonPriceDelta;
+
+        return Money::of(max(0, $minor), $currency);
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Catalogue\Services;
 
+use App\Domain\Addons\Services\ProductAddonService;
 use App\Domain\Catalogue\Models\Product;
 use App\Domain\Catalogue\Models\ProductVariation;
 use App\Domain\Shared\Services\ActivityLogger;
@@ -13,6 +14,8 @@ use Illuminate\Support\Str;
 
 class ProductService
 {
+    public function __construct(private ProductAddonService $addonService) {}
+
     public function paginate(int $perPage = 20, array $filters = []): LengthAwarePaginator
     {
         $query = Product::query()
@@ -47,7 +50,8 @@ class ProductService
             $categories = $data['category_ids'] ?? [];
             $images = $data['image_ids'] ?? [];
             $variations = $data['variations'] ?? [];
-            unset($data['category_ids'], $data['image_ids'], $data['variations']);
+            $addonGroups = $data['addon_groups'] ?? [];
+            unset($data['category_ids'], $data['image_ids'], $data['variations'], $data['addon_groups']);
 
             $data['slug'] ??= Str::slug($data['name']);
 
@@ -74,9 +78,13 @@ class ProductService
                 }
             }
 
+            if ($addonGroups) {
+                $this->addonService->syncGroups($product, $addonGroups);
+            }
+
             ActivityLogger::log('catalogue', 'product_created', Product::class, $product->id, null, $product->toArray());
 
-            return $product->load(['categories', 'images', 'variations']);
+            return $product->load(['categories', 'images', 'variations', 'addonGroups.options']);
         });
     }
 
@@ -88,7 +96,8 @@ class ProductService
             $images = $data['image_ids'] ?? null;
             // null means "not submitted" (do not touch); [] means "submitted, clear all"
             $variationsInput = array_key_exists('variations', $data) ? ($data['variations'] ?? null) : null;
-            unset($data['category_ids'], $data['image_ids'], $data['variations']);
+            $addonGroupsInput = array_key_exists('addon_groups', $data) ? ($data['addon_groups'] ?? null) : null;
+            unset($data['category_ids'], $data['image_ids'], $data['variations'], $data['addon_groups']);
 
             $product->update($data);
 
@@ -117,9 +126,14 @@ class ProductService
                 $product->variations()->delete();
             }
 
+            // Sync add-on groups only when the key was actually submitted.
+            if ($addonGroupsInput !== null) {
+                $this->addonService->syncGroups($product, $addonGroupsInput);
+            }
+
             ActivityLogger::log('catalogue', 'product_updated', Product::class, $product->id, $old, $product->fresh()->toArray());
 
-            return $product->fresh(['categories', 'images', 'variations']);
+            return $product->fresh(['categories', 'images', 'variations', 'addonGroups.options']);
         });
     }
 

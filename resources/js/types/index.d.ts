@@ -122,6 +122,14 @@ export interface ActivityLog {
 // Cart
 // ---------------------------------------------------------------------------
 
+/** A single selected add-on option displayed on a cart line. */
+export interface CartItemAddon {
+    group_name: string;
+    option_label: string;
+    /** Integer minor units (cents/sen); may be negative. */
+    price_delta: number;
+}
+
 export interface CartItemSummary {
     id: number;
     product_id: number;
@@ -135,6 +143,8 @@ export interface CartItemSummary {
     line_total: number;
     image: string | null;
     url: string;
+    /** Selected add-ons for this line. Empty when the product has none selected. */
+    addons: CartItemAddon[];
 }
 
 export interface CartTotals {
@@ -179,6 +189,10 @@ export interface ShippingMethod {
     /** Cost in integer minor units. */
     cost: number;
     is_free: boolean;
+    /** Tax the server would charge for this address, in integer minor units. */
+    tax_total: number;
+    /** Order total with this method, including tax and discounts, in integer minor units. */
+    order_total: number;
 }
 
 export interface OrderConfirmationItem {
@@ -190,6 +204,7 @@ export interface OrderConfirmationItem {
     /** Integer minor units. */
     total: number;
     meta: Record<string, string>;
+    addons: CartItemAddon[];
 }
 
 export interface OrderConfirmationAddress {
@@ -205,6 +220,17 @@ export interface OrderConfirmationAddress {
     country: string;
     phone: string | null;
     email: string | null;
+}
+
+export interface OrderConfirmationPickup {
+    name: string;
+    address_line_1: string;
+    address_line_2: string | null;
+    city: string;
+    state: string | null;
+    postcode: string | null;
+    country: string;
+    phone: string | null;
 }
 
 export interface OrderConfirmation {
@@ -230,6 +256,7 @@ export interface OrderConfirmation {
     created_at: string;
     items: OrderConfirmationItem[];
     addresses: OrderConfirmationAddress[];
+    pickup: OrderConfirmationPickup | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -265,6 +292,7 @@ export interface AccountOrderItem {
     /** Integer minor units. */
     total: number;
     meta: Record<string, string>;
+    addons: CartItemAddon[];
 }
 
 /** Address line within an order. Reuses OrderConfirmationAddress shape. */
@@ -303,6 +331,7 @@ export interface AccountOrderDetail {
     created_at: string;
     items: AccountOrderItem[];
     addresses: AccountOrderAddress[];
+    pickup: OrderConfirmationPickup | null;
     timeline: AccountStatusTimelineEntry[];
 }
 
@@ -425,6 +454,17 @@ export interface StorefrontMeta {
     canonical: string;
 }
 
+/**
+ * Server-side commerce feature flags shared with every page. Widget settings
+ * (e.g. a Buy Now button toggled on in the builder) must be gated by the
+ * matching flag here — the flag reflects whether the backend endpoint is
+ * actually enabled, independent of what a CMS editor configured.
+ */
+export interface CommerceFlags {
+    /** Mirrors config('commerce.buy_now.enabled'). */
+    buyNowEnabled: boolean;
+}
+
 // ---------------------------------------------------------------------------
 // Inertia page props
 // ---------------------------------------------------------------------------
@@ -441,4 +481,6 @@ export type PageProps<T extends Record<string, unknown> = Record<string, unknown
     designSystem?: DesignSystemTokens;
     /** D8: Open Graph / Twitter meta — populated by storefront controllers. */
     meta?: StorefrontMeta;
+    /** Commerce feature flags injected by HandleInertiaRequests on every page. */
+    commerce?: CommerceFlags;
 };

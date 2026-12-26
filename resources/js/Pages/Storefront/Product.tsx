@@ -20,7 +20,9 @@ import {
     type StorefrontVariation,
     type StorefrontCategory,
     type StorefrontBrand,
+    type StorefrontAddonGroup,
 } from '@/pageBuilder/render/StorefrontContext';
+import { ProductConfiguratorProvider } from '@/pageBuilder/render/ProductConfiguratorContext';
 import type { PageSchema } from '@/pageBuilder/types';
 import ProductReviews, { type ReviewItem, type ReviewSummary } from '@/Pages/Storefront/ProductReviews';
 import type { PageProps } from '@/types';
@@ -34,6 +36,8 @@ interface ProductProps {
     brands: StorefrontBrand[];
     reviews: ReviewItem[];
     reviewSummary: ReviewSummary;
+    /** Empty when commerce.addons.enabled is off or the product has no groups. */
+    addonGroups: StorefrontAddonGroup[];
 }
 
 export default function Product({
@@ -45,6 +49,7 @@ export default function Product({
     brands,
     reviews,
     reviewSummary,
+    addonGroups,
 }: ProductProps) {
     const { auth } = usePage<PageProps>().props;
 
@@ -64,21 +69,28 @@ export default function Product({
                 )}
             </Head>
             <StorefrontDataProvider
-                currentProduct={{ ...product, variations }}
+                currentProduct={{
+                    ...product,
+                    variations,
+                    rating: reviewSummary.average,
+                    review_count: reviewSummary.count,
+                }}
                 products={products}
                 categories={categories}
                 brands={brands}
             >
-                <PageRenderer schema={schema} />
+                <ProductConfiguratorProvider addonGroups={addonGroups}>
+                    <PageRenderer schema={schema} />
 
-                <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
-                    <ProductReviews
-                        reviews={reviews}
-                        reviewSummary={reviewSummary}
-                        submitUrl={submitUrl}
-                        userHasReviewed={userHasReviewed}
-                    />
-                </div>
+                    <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+                        <ProductReviews
+                            reviews={reviews}
+                            reviewSummary={reviewSummary}
+                            submitUrl={submitUrl}
+                            userHasReviewed={userHasReviewed}
+                        />
+                    </div>
+                </ProductConfiguratorProvider>
             </StorefrontDataProvider>
         </StorefrontLayout>
     );

@@ -6,6 +6,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\Storefront\AccountController;
 use App\Http\Controllers\Storefront\BrandController;
+use App\Http\Controllers\Storefront\BuyNowController;
 use App\Http\Controllers\Storefront\CartController;
 use App\Http\Controllers\Storefront\CategoryController;
 use App\Http\Controllers\Storefront\CheckoutController;
@@ -48,10 +49,15 @@ Route::delete('/cart', [CartController::class, 'clear'])->name('cart.clear');
 Route::post('/cart/coupon', [CartController::class, 'applyCoupon'])->name('cart.coupon.apply')->middleware('throttle:20,1');
 Route::delete('/cart/coupon', [CartController::class, 'removeCoupon'])->name('cart.coupon.remove');
 
+// ─── Buy Now — express single-item checkout (disabled by default; see
+// commerce.buy_now.enabled) — registered before the catch-all slug route ──────
+Route::post('/buy-now', [BuyNowController::class, 'store'])->name('buy-now.store')->middleware('throttle:10,1');
+
 // ─── Checkout routes — registered before the catch-all slug route ─────────────
 Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout.index');
 Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store')->middleware('throttle:10,1');
 Route::post('/checkout/shipping-methods', [CheckoutController::class, 'shippingMethods'])->name('checkout.shipping-methods');
+Route::get('/checkout/pickup-locations', [CheckoutController::class, 'pickupLocations'])->name('checkout.pickup-locations');
 Route::get('/order-confirmation/{order:ulid}', [CheckoutController::class, 'confirmation'])->name('checkout.confirmation');
 
 Route::get('/product/{product:slug}', [ProductController::class, 'show'])

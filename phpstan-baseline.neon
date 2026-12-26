@@ -673,12 +673,6 @@ parameters:
 			path: app/Domain/Promotions/Services/CouponService.php
 
 		-
-			message: '#^Method App\\Domain\\Shipping\\Models\\ShippingZone\:\:methods\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
-			identifier: missingType.generics
-			count: 1
-			path: app/Domain/Shipping/Models/ShippingZone.php
-
-		-
 			message: '#^Method App\\Domain\\Shipping\\Models\\ShippingZoneMethod\:\:zone\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\BelongsTo does not specify its types\: TRelatedModel, TDeclaringModel$#'
 			identifier: missingType.generics
 			count: 1

@@ -15,13 +15,19 @@ import {
     ArrowLeft,
     MapPin,
     ShoppingBag,
+    Store,
     Truck,
     CreditCard,
     MessageSquare,
 } from 'lucide-react';
+import AddonLines from '@/Components/Storefront/AddonLines';
 import StorefrontLayout from '@/Layouts/StorefrontLayout';
 import { formatMoney } from '@/utils/money';
-import type { OrderConfirmation, OrderConfirmationAddress } from '@/types';
+import type {
+    OrderConfirmation,
+    OrderConfirmationAddress,
+    OrderConfirmationPickup,
+} from '@/types';
 
 // ---------------------------------------------------------------------------
 // Props
@@ -122,6 +128,41 @@ function AddressCard({
 }
 
 // ---------------------------------------------------------------------------
+// Pickup location card
+// ---------------------------------------------------------------------------
+
+function PickupCard({ pickup }: { pickup: OrderConfirmationPickup }) {
+    return (
+        <div className="rounded-xl border border-gray-100 bg-gray-50 p-4 text-sm">
+            <p className="mb-2 font-semibold text-gray-700">Pickup Location</p>
+            <address className="not-italic leading-relaxed text-gray-600">
+                {pickup.name}
+                <br />
+                {pickup.address_line_1}
+                {pickup.address_line_2 && (
+                    <>
+                        <br />
+                        {pickup.address_line_2}
+                    </>
+                )}
+                <br />
+                {[pickup.city, pickup.state, pickup.postcode]
+                    .filter(Boolean)
+                    .join(', ')}
+                <br />
+                {pickup.country}
+                {pickup.phone && (
+                    <>
+                        <br />
+                        {pickup.phone}
+                    </>
+                )}
+            </address>
+        </div>
+    );
+}
+
+// ---------------------------------------------------------------------------
 // Page
 // ---------------------------------------------------------------------------
 
@@ -199,6 +240,7 @@ export default function OrderConfirmation({
                                             SKU: {item.sku}
                                         </p>
                                     )}
+                                    <AddonLines addons={item.addons} currency={order.currency} />
                                     {Object.entries(item.meta).length > 0 && (
                                         <dl className="mt-1 space-y-0.5">
                                             {Object.entries(item.meta).map(
@@ -302,8 +344,8 @@ export default function OrderConfirmation({
                     </dl>
                 </section>
 
-                {/* ---- Addresses ---- */}
-                {(shippingAddress ?? billingAddress) && (
+                {/* ---- Addresses / pickup location ---- */}
+                {(shippingAddress ?? billingAddress ?? order.pickup) && (
                     <section
                         aria-labelledby="addresses-heading"
                         className="mb-6 rounded-2xl border border-gray-100 bg-white px-6 py-5"
@@ -312,14 +354,25 @@ export default function OrderConfirmation({
                             id="addresses-heading"
                             className="mb-4 flex items-center gap-2 text-base font-bold text-gray-900"
                         >
-                            <MapPin
-                                size={16}
-                                className="text-[#e60012]"
-                                aria-hidden="true"
-                            />
+                            {order.pickup ? (
+                                <Store
+                                    size={16}
+                                    className="text-[#e60012]"
+                                    aria-hidden="true"
+                                />
+                            ) : (
+                                <MapPin
+                                    size={16}
+                                    className="text-[#e60012]"
+                                    aria-hidden="true"
+                                />
+                            )}
                             Addresses
                         </h2>
                         <div className="grid gap-4 sm:grid-cols-2">
+                            {order.pickup && (
+                                <PickupCard pickup={order.pickup} />
+                            )}
                             {shippingAddress && (
                                 <AddressCard
                                     address={shippingAddress}

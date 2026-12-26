@@ -1,7 +1,9 @@
+import AddonLines from '@/Components/Storefront/AddonLines';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { formatMoney } from '@/utils/money';
 import { usePage, useForm } from '@inertiajs/react';
 import { usePermissions } from '@/hooks/usePermissions';
+import type { CartItemAddon } from '@/types';
 import { useId, useRef, useState } from 'react';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -12,14 +14,33 @@ interface OrderItem {
     quantity: number;
     unit_price: number;
     total: number;
+    addon_config: CartItemAddon[] | null;
 }
 
 interface Address {
     first_name: string;
     last_name: string;
+    company: string | null;
     address_1: string;
+    address_2: string | null;
     city: string;
+    state: string | null;
+    postcode: string | null;
     country: string;
+    phone: string | null;
+}
+
+interface Pickup {
+    location: {
+        name: string;
+        address_line_1: string;
+        address_line_2: string | null;
+        city: string;
+        state: string | null;
+        postcode: string | null;
+        country: string;
+        phone: string | null;
+    };
 }
 
 interface StatusHistory {
@@ -58,6 +79,7 @@ interface Order {
     items: OrderItem[];
     billing_address?: Address | null;
     shipping_address?: Address | null;
+    pickup?: Pickup | null;
     status_history: StatusHistory[];
     transactions: Transaction[];
     created_at: string;
@@ -67,6 +89,48 @@ interface Props {
     order: Order;
     /** True when the authenticated user has the order.process_refund permission. */
     canRefund: boolean;
+}
+
+// ─── Address cards ───────────────────────────────────────────────────────────
+
+function AddressCard({
+    title,
+    name,
+    lines,
+    phone,
+}: {
+    title: string;
+    name: string;
+    lines: (string | null)[];
+    phone: string | null;
+}) {
+    return (
+        <div className="rounded-lg border border-gray-200 bg-white p-4 text-sm space-y-1">
+            <h2 className="font-semibold text-gray-900">{title}</h2>
+            <div>{name}</div>
+            <div className="text-gray-500">{lines.filter(Boolean).join(', ')}</div>
+            {phone && <div className="text-gray-500">{phone}</div>}
+        </div>
+    );
+}
+
+function OrderAddressCard({ title, address }: { title: string; address: Address }) {
+    return (
+        <AddressCard
+            title={title}
+            name={`${address.first_name} ${address.last_name}`}
+            lines={[
+                address.company,
+                address.address_1,
+                address.address_2,
+                address.city,
+                address.state,
+                address.postcode,
+                address.country,
+            ]}
+            phone={address.phone}
+        />
+    );
 }
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -288,7 +352,10 @@ export default function OrderShow({ order, canRefund }: Props) {
                             <tbody className="divide-y divide-gray-100">
                                 {order.items.map((item) => (
                                     <tr key={item.id}>
-                                        <td className="py-2 font-medium text-gray-900">{item.name}</td>
+                                        <td className="py-2 font-medium text-gray-900">
+                                            {item.name}
+                                            <AddonLines addons={item.addon_config ?? []} currency={order.currency} />
+                                        </td>
                                         <td className="py-2 text-right text-gray-600">{item.quantity}</td>
                                         <td className="py-2 text-right text-gray-600">
                                             {formatMoney(item.unit_price, order.currency)}
@@ -464,19 +531,24 @@ export default function OrderShow({ order, canRefund }: Props) {
                         )}
                     </div>
 
-                    {/* Billing address */}
-                    {order.billing_address && (
-                        <div className="rounded-lg border border-gray-200 bg-white p-4 text-sm space-y-1">
-                            <h2 className="font-semibold text-gray-900">Billing</h2>
-                            <div>
-                                {order.billing_address.first_name} {order.billing_address.last_name}
-                            </div>
-                            <div className="text-gray-500">
-                                {order.billing_address.address_1}, {order.billing_address.city},{' '}
-                                {order.billing_address.country}
-                            </div>
-                        </div>
+                    {/* Where the order goes, then who pays */}
+                    {order.pickup && (
+                        <AddressCard
+                            title="Store pickup"
+                            name={order.pickup.location.name}
+                            lines={[
+                                order.pickup.location.address_line_1,
+                                order.pickup.location.address_line_2,
+                                order.pickup.location.city,
+                                order.pickup.location.state,
+                                order.pickup.location.postcode,
+                                order.pickup.location.country,
+                            ]}
+                            phone={order.pickup.location.phone}
+                        />
                     )}
+                    {order.shipping_address && <OrderAddressCard title="Shipping" address={order.shipping_address} />}
+                    {order.billing_address && <OrderAddressCard title="Billing" address={order.billing_address} />}
 
                     {/* Transaction log */}
                     {order.transactions && order.transactions.length > 0 && (

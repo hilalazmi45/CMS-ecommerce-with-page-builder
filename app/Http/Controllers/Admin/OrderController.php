@@ -45,6 +45,7 @@ class OrderController extends Controller
                 'items.variation',
                 'billingAddress',
                 'shippingAddress',
+                'pickup.location',
                 'statusHistory.createdBy',
                 'transactions',
                 'customer',

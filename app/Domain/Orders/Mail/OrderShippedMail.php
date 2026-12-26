@@ -37,7 +37,7 @@ final class OrderShippedMail extends Mailable implements ShouldQueue
     public function content(): Content
     {
         $order = $this->order;
-        $order->loadMissing(['items', 'addresses']);
+        $order->loadMissing(['items', 'addresses', 'pickup.location']);
 
         /** @var OrderAddress|null $billing */
         $billing = $order->addresses->firstWhere('type', 'billing');
@@ -55,6 +55,7 @@ final class OrderShippedMail extends Mailable implements ShouldQueue
                 'order' => $order,
                 'billingFirstName' => $billingFirstName,
                 'shippingAddress' => $shipping,
+                'pickupLocation' => $order->pickup?->location,
                 'currency' => $currency,
             ],
         );

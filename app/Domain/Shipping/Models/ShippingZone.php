@@ -18,6 +18,7 @@ class ShippingZone extends Model
         'sort_order' => 'integer',
     ];
 
+    /** @return HasMany<ShippingZoneMethod, $this> */
     public function methods(): HasMany
     {
         return $this->hasMany(ShippingZoneMethod::class, 'zone_id')->orderBy('sort_order');

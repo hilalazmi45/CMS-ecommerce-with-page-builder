@@ -11,6 +11,8 @@ import {
     Tag,
     Package,
     Ticket,
+    Truck,
+    MapPin,
     FileText,
     LayoutTemplate,
     LogOut,
@@ -57,6 +59,8 @@ export default function AdminLayout({ children, title }: { children: ReactNode; 
                 { label: 'Orders', href: route('admin.orders.index'), icon: <Package size={17} />, permission: 'order.view_all' },
                 { label: 'Customers', href: route('admin.customers.index'), icon: <Users size={17} />, permission: 'customer.view_all' },
                 { label: 'Coupons', href: route('admin.coupons.index'), icon: <Ticket size={17} />, permission: 'promotion.view' },
+                { label: 'Shipping', href: route('admin.shipping-zones.index'), icon: <Truck size={17} />, permission: 'shipping.view' },
+                { label: 'Pickup Locations', href: route('admin.pickup-locations.index'), icon: <MapPin size={17} />, permission: 'shipping.view' },
             ],
         },
         {

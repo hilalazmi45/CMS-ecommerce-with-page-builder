@@ -8,12 +8,14 @@
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, MapPin, CheckCircle, Clock } from 'lucide-react';
 import AccountLayout from './AccountLayout';
+import AddonLines from '@/Components/Storefront/AddonLines';
 import { formatMoney } from '@/utils/money';
 import type {
     AccountOrderDetail,
     AccountOrderItem,
     AccountOrderAddress,
     AccountStatusTimelineEntry,
+    OrderConfirmationPickup,
 } from '@/types';
 
 // ---------------------------------------------------------------------------
@@ -61,6 +63,20 @@ function AddressCard({ address }: { address: AccountOrderAddress }) {
             </p>
             <p>{address.country}</p>
             {address.phone && <p className="mt-1 text-gray-500">{address.phone}</p>}
+        </div>
+    );
+}
+
+function PickupCard({ pickup }: { pickup: OrderConfirmationPickup }) {
+    return (
+        <div className="rounded-xl border border-gray-100 bg-gray-50 p-4 text-sm text-gray-700">
+            <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-400">Pickup Location</p>
+            <p className="font-semibold">{pickup.name}</p>
+            <p>{pickup.address_line_1}</p>
+            {pickup.address_line_2 && <p>{pickup.address_line_2}</p>}
+            <p>{[pickup.city, pickup.state, pickup.postcode].filter(Boolean).join(', ')}</p>
+            <p>{pickup.country}</p>
+            {pickup.phone && <p className="mt-1 text-gray-500">{pickup.phone}</p>}
         </div>
     );
 }
@@ -179,6 +195,7 @@ export default function OrderView({ order }: OrderViewProps) {
                                     {item.sku && (
                                         <p className="text-xs text-gray-400">SKU: {item.sku}</p>
                                     )}
+                                    <AddonLines addons={item.addons} currency={order.currency} />
                                     {item.meta && Object.keys(item.meta).length > 0 && (
                                         <ul className="mt-0.5 space-y-0.5">
                                             {Object.entries(item.meta).map(([k, v]) => (
@@ -247,13 +264,14 @@ export default function OrderView({ order }: OrderViewProps) {
             </div>
 
             {/* Addresses */}
-            {order.addresses.length > 0 && (
+            {(order.addresses.length > 0 || order.pickup) && (
                 <div className="mb-6">
                     <h3 className="mb-3 font-semibold text-gray-900">
                         <MapPin size={16} className="mr-1.5 inline" aria-hidden="true" />
                         Addresses
                     </h3>
                     <div className="grid gap-4 sm:grid-cols-2">
+                        {order.pickup && <PickupCard pickup={order.pickup} />}
                         {order.addresses.map((addr, idx) => (
                             <AddressCard key={idx} address={addr} />
                         ))}

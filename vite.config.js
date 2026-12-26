@@ -31,42 +31,23 @@ export default defineConfig({
                  * - Core framework packages are split into stable vendor chunks so
                  *   they can be cached independently across deploys.
                  *
-                 * NOTE: Vite's SSR build calls this function too. Return undefined
-                 * for SSR so Rollup uses its default (single SSR bundle). The
-                 * `typeof window` check is not available at build time, so we guard
-                 * on Rollup's internal SSR id prefix instead.
+                 * Uses Rolldown's native `advancedChunks.groups` (regex `test`
+                 * matched against each module's absolute id) instead of the
+                 * legacy Rollup-style `manualChunks` function — under Vite 8's
+                 * Rolldown-powered build, a plain manualChunks function was
+                 * confirmed (by inspecting the actual build output) to silently
+                 * fail to produce separate vendor chunks for modules only
+                 * reachable via dynamic import (i.e. every Page component here).
+                 * Groups are matched in order; first match wins.
                  */
-                manualChunks(id) {
-                    // React core — must come before other node_modules checks
-                    if (
-                        id.includes('node_modules/react/') ||
-                        id.includes('node_modules/react-dom/')
-                    ) {
-                        return 'vendor-react';
-                    }
-
-                    // Inertia adapter for React
-                    if (id.includes('node_modules/@inertiajs/react')) {
-                        return 'vendor-inertia';
-                    }
-
-                    // Drag-and-drop (admin builder only, but isolated so it
-                    // tree-shakes out of storefront chunks).
-                    if (id.includes('node_modules/@dnd-kit/')) {
-                        return 'vendor-dnd';
-                    }
-
-                    // Admin page builder editor — includes the full canvas,
-                    // settings panels, and all editor-only UI.
-                    if (id.includes('/resources/js/Pages/Admin/PageBuilder/')) {
-                        return 'builder-editor';
-                    }
-
-                    // Storefront renderer — PageRenderer + StorefrontContext +
-                    // grid/style helpers. Shared between SSR and client render.
-                    if (id.includes('/resources/js/pageBuilder/render/')) {
-                        return 'storefront-renderer';
-                    }
+                advancedChunks: {
+                    groups: [
+                        { name: 'vendor-react', test: /node_modules[\\/]react(-dom)?[\\/]/ },
+                        { name: 'vendor-inertia', test: /node_modules[\\/]@inertiajs[\\/]react[\\/]/ },
+                        { name: 'vendor-dnd', test: /node_modules[\\/]@dnd-kit[\\/]/ },
+                        { name: 'builder-editor', test: /\/resources\/js\/Pages\/Admin\/PageBuilder\// },
+                        { name: 'storefront-renderer', test: /\/resources\/js\/pageBuilder\/render\// },
+                    ],
                 },
             },
         },

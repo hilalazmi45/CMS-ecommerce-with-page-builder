@@ -7,11 +7,11 @@
  * SSR-safe: no browser-only APIs.
  */
 
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { Heart, ShoppingCart, Trash2 } from 'lucide-react';
 import AccountLayout from './AccountLayout';
 import { formatMoney } from '@/utils/money';
-import type { WishlistItem } from '@/types';
+import type { PageProps, WishlistItem } from '@/types';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -140,9 +140,17 @@ function WishlistCard({ item }: WishlistCardProps) {
 // ---------------------------------------------------------------------------
 
 export default function Wishlist({ items }: WishlistProps) {
+    const { flash } = usePage<PageProps>().props;
+
     return (
         <AccountLayout activeRoute={route('account.wishlist')} title="Wishlist">
             <Head title="My Wishlist" />
+
+            {flash.error && (
+                <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+                    {flash.error}
+                </p>
+            )}
 
             {items.length === 0 ? (
                 <div className="flex flex-col items-center justify-center rounded-2xl border border-gray-100 bg-white py-16 text-center">

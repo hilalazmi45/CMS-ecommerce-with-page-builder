@@ -16,7 +16,8 @@ final readonly class CheckoutData
     public function __construct(
         public string $email,
         public ?string $phone,
-        // Shipping address
+        // Shipping address — empty strings when a local_pickup method is selected
+        // (no shipment occurs, so no shipping address is collected; see §23 LP-3).
         public string $shippingFirstName,
         public string $shippingLastName,
         public ?string $shippingCompany,
@@ -39,6 +40,7 @@ final readonly class CheckoutData
         public ?string $billingCountry,
         // Method / payment
         public int $shippingMethodId,
+        public ?int $pickupLocationId,
         public ?string $customerNote,
         public string $paymentMethod,
         public string $idempotencyKey,
@@ -56,15 +58,15 @@ final readonly class CheckoutData
         return new self(
             email: (string) $data['email'],
             phone: isset($data['phone']) ? (string) $data['phone'] : null,
-            shippingFirstName: (string) $data['shipping_first_name'],
-            shippingLastName: (string) $data['shipping_last_name'],
+            shippingFirstName: isset($data['shipping_first_name']) ? (string) $data['shipping_first_name'] : '',
+            shippingLastName: isset($data['shipping_last_name']) ? (string) $data['shipping_last_name'] : '',
             shippingCompany: isset($data['shipping_company']) ? (string) $data['shipping_company'] : null,
-            shippingAddress1: (string) $data['shipping_address_1'],
+            shippingAddress1: isset($data['shipping_address_1']) ? (string) $data['shipping_address_1'] : '',
             shippingAddress2: isset($data['shipping_address_2']) ? (string) $data['shipping_address_2'] : null,
-            shippingCity: (string) $data['shipping_city'],
+            shippingCity: isset($data['shipping_city']) ? (string) $data['shipping_city'] : '',
             shippingState: isset($data['shipping_state']) ? (string) $data['shipping_state'] : null,
             shippingPostcode: isset($data['shipping_postcode']) ? (string) $data['shipping_postcode'] : null,
-            shippingCountry: (string) $data['shipping_country'],
+            shippingCountry: isset($data['shipping_country']) ? (string) $data['shipping_country'] : '',
             billingSameAsShipping: $sas,
             billingFirstName: $sas ? null : (isset($data['billing_first_name']) ? (string) $data['billing_first_name'] : null),
             billingLastName: $sas ? null : (isset($data['billing_last_name']) ? (string) $data['billing_last_name'] : null),
@@ -76,6 +78,7 @@ final readonly class CheckoutData
             billingPostcode: $sas ? null : (isset($data['billing_postcode']) ? (string) $data['billing_postcode'] : null),
             billingCountry: $sas ? null : (isset($data['billing_country']) ? (string) $data['billing_country'] : null),
             shippingMethodId: (int) $data['shipping_method_id'],
+            pickupLocationId: isset($data['pickup_location_id']) ? (int) $data['pickup_location_id'] : null,
             customerNote: isset($data['customer_note']) ? (string) $data['customer_note'] : null,
             paymentMethod: (string) $data['payment_method'],
             idempotencyKey: (string) $data['idempotency_key'],

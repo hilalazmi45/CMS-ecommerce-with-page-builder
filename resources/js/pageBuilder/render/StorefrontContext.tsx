@@ -38,6 +38,33 @@ export interface StorefrontVariation {
     image_url?: string | null;
 }
 
+/** A single selectable option within a product add-on group (warranty/bundle). */
+export interface StorefrontAddonOption {
+    id: number;
+    label: string;
+    /** Integer minor units (sen); added to the unit price when selected. May be negative. */
+    price_delta: number;
+    is_default: boolean;
+}
+
+/**
+ * A named group of add-on options attached to a product, as returned by
+ * ProductController::show() when commerce.addons.enabled is true. Empty when
+ * the flag is off or the product has no groups — callers should treat an
+ * empty array as "no add-ons UI to render", not an error.
+ */
+export interface StorefrontAddonGroup {
+    id: number;
+    name: string;
+    type: string;
+    selection_mode: 'single' | 'multiple';
+    is_required: boolean;
+    /** Only enforced client-side for 'multiple' groups; null means unbounded. */
+    min_selections: number | null;
+    max_selections: number | null;
+    options: StorefrontAddonOption[];
+}
+
 export interface StorefrontProduct {
     id: number;
     ulid: string;
@@ -46,10 +73,16 @@ export interface StorefrontProduct {
     type: string;
     status: string;
     short_description: string | null;
+    /** Base product SKU. Variable products typically carry SKU on each variation instead. */
+    sku?: string | null;
     regular_price: number | null;
     sale_price: number | null;
     is_featured: boolean;
     stock_status: string;
+    /** Average rating (0–5). Optional — rendered only when supplied. */
+    rating?: number | null;
+    /** Number of approved reviews backing `rating`. */
+    review_count?: number | null;
     brand?: StorefrontBrand | null;
     categories?: StorefrontCategory[];
     images?: StorefrontProductImage[];

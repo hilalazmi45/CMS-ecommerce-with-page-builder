@@ -79,7 +79,7 @@ class ProductController extends Controller
             'variations.*.stock_quantity' => ['nullable', 'integer'],
             'variations.*.manage_stock' => ['boolean'],
             'variations.*.is_active' => ['boolean'],
-        ]);
+        ] + $this->addonGroupRules());
 
         $data['created_by'] = $request->user()->id;
         $product = $this->productService->create($data);
@@ -93,7 +93,7 @@ class ProductController extends Controller
         $this->authorize('update', $product);
 
         return Inertia::render('Admin/Products/Form', [
-            'product' => $product->load(['categories', 'images.media', 'variations', 'brand']),
+            'product' => $product->load(['categories', 'images.media', 'variations', 'brand', 'addonGroups.options']),
             'categories' => $this->categoryService->flat(),
             'brands' => ProductBrand::where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'attributes' => ProductAttribute::with(['values' => fn ($q) => $q->orderBy('sort_order')])->orderBy('name')->get(),
@@ -136,7 +136,7 @@ class ProductController extends Controller
             'variations.*.stock_quantity' => ['nullable', 'integer'],
             'variations.*.manage_stock' => ['boolean'],
             'variations.*.is_active' => ['boolean'],
-        ]);
+        ] + $this->addonGroupRules());
 
         $this->productService->update($product, $data);
 
@@ -149,5 +149,37 @@ class ProductController extends Controller
         $this->productService->delete($product);
 
         return redirect()->route('admin.products.index')->with('success', 'Product deleted.');
+    }
+
+    /**
+     * Shared validation rules for the `addon_groups` nested input, used by
+     * both store() and update(). Add-ons apply to simple and variable
+     * products alike (e.g. warranty options), unlike variations.
+     *
+     * @return array<string, array<int, mixed>>
+     */
+    private function addonGroupRules(): array
+    {
+        return [
+            'addon_groups' => ['array', 'max:30'],
+            'addon_groups.*.ulid' => ['nullable', 'string'],
+            'addon_groups.*.name' => ['required', 'string', 'max:191'],
+            'addon_groups.*.type' => ['required', 'in:warranty,bundle,extra'],
+            'addon_groups.*.selection_mode' => ['required', 'in:single,multiple'],
+            'addon_groups.*.is_required' => ['boolean'],
+            'addon_groups.*.min_selections' => ['nullable', 'integer', 'min:0'],
+            'addon_groups.*.max_selections' => ['nullable', 'integer', 'min:0'],
+            'addon_groups.*.is_active' => ['boolean'],
+            'addon_groups.*.options' => ['array', 'max:50'],
+            'addon_groups.*.options.*.ulid' => ['nullable', 'string'],
+            'addon_groups.*.options.*.label' => ['required', 'string', 'max:191'],
+            'addon_groups.*.options.*.sku' => ['nullable', 'string', 'max:100'],
+            'addon_groups.*.options.*.price_delta' => ['required', 'integer'],
+            'addon_groups.*.options.*.linked_product_id' => ['nullable', 'exists:products,id'],
+            'addon_groups.*.options.*.is_default' => ['boolean'],
+            'addon_groups.*.options.*.manage_availability' => ['boolean'],
+            'addon_groups.*.options.*.is_available' => ['boolean'],
+            'addon_groups.*.options.*.is_active' => ['boolean'],
+        ];
     }
 }

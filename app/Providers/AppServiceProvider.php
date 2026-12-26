@@ -61,11 +61,10 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(OrderShipped::class, SendOrderShippedEmail::class);
         Event::listen(OrderRefunded::class, SendOrderRefundedEmail::class);
 
-        // Merge guest cart into user cart on login.
+        // Merge guest cart into user cart on login, and keep a Buy Now in progress.
         //
-        // We only run this when a cart_token session value exists (i.e. the guest
-        // accumulated cart items before logging in). The merge is resilient: stock
-        // overflows are silently capped rather than thrown so login always succeeds.
+        // The merge is resilient: stock overflows are silently capped rather than
+        // thrown so login always succeeds.
         Event::listen(Login::class, function (Login $event): void {
             /** @var mixed $user */
             $user = $event->user;
@@ -74,14 +73,9 @@ class AppServiceProvider extends ServiceProvider
                 return;
             }
 
-            $sessionToken = session('cart_token');
-
-            if (! is_string($sessionToken) || $sessionToken === '') {
-                return;
-            }
-
             try {
-                app(CartService::class)->mergeOnLogin($user, $sessionToken);
+                app(CartService::class)->mergeOnLogin($user, session('cart_token'));
+                app(CartService::class)->claimExpressOnLogin($user, session('express_cart_token'));
             } catch (\Throwable $e) {
                 // Merge failure must never prevent login from completing.
                 Log::warning('Cart merge on login failed: '.$e->getMessage(), [

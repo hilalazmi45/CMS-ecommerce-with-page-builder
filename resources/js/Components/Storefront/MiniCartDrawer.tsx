@@ -17,6 +17,7 @@ import { Link, usePage } from '@inertiajs/react';
 import { X, ShoppingBag } from 'lucide-react';
 import type { PageProps, CartSummary, CartItemSummary } from '@/types';
 import { onMiniCartOpen } from '@/utils/miniCart';
+import AddonLines from '@/Components/Storefront/AddonLines';
 import { formatMoney } from '@/utils/money';
 
 // ---------------------------------------------------------------------------
@@ -59,6 +60,7 @@ function LineItem({ item, currency }: LineItemProps) {
                 {item.sku && (
                     <p className="mt-0.5 text-xs text-gray-400">SKU: {item.sku}</p>
                 )}
+                <AddonLines addons={item.addons} currency={currency} />
                 <div className="mt-1 flex items-center justify-between">
                     <span className="text-xs text-gray-500">
                         {item.quantity} × {formatMoney(item.unit_price, currency)}
@@ -262,19 +264,14 @@ export default function MiniCartDrawer() {
                         >
                             View Cart
                         </Link>
-                        <button
-                            type="button"
-                            disabled
-                            className="flex cursor-not-allowed items-center justify-center rounded-lg bg-gray-200 px-4 py-2.5 text-sm font-medium text-gray-400"
-                            title="Checkout coming soon"
-                            aria-disabled="true"
+                        <Link
+                            href={route('checkout.index')}
+                            onClick={close}
+                            className="flex items-center justify-center rounded-lg bg-[#e60012] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#c5000f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e60012]"
                         >
                             Checkout
-                        </button>
+                        </Link>
                     </div>
-                    <p className="text-center text-xs text-gray-400">
-                        Checkout is coming soon.
-                    </p>
                 </div>
             </div>
         </>

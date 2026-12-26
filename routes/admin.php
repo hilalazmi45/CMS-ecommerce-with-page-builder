@@ -12,12 +12,14 @@ use App\Http\Controllers\Admin\DesignSystemController;
 use App\Http\Controllers\Admin\InventoryController;
 use App\Http\Controllers\Admin\MediaController;
 use App\Http\Controllers\Admin\OrderController;
+use App\Http\Controllers\Admin\PickupLocationController;
 use App\Http\Controllers\Admin\ProductBrandController;
 use App\Http\Controllers\Admin\ProductCategoryController;
 use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\ReviewController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\SettingController;
+use App\Http\Controllers\Admin\ShippingController;
 use App\Http\Controllers\Admin\ThemeTemplateController;
 use App\Http\Controllers\Admin\UserController;
 use Illuminate\Support\Facades\Route;
@@ -58,6 +60,15 @@ Route::middleware(['auth', 'verified'])->prefix('admin')->name('admin.')->group(
 
     // Phase 5 — Promotions / Coupons
     Route::resource('coupons', CouponController::class)->except(['show'])->parameters(['coupons' => 'coupon:ulid']);
+
+    // LP-1 — Shipping zones and methods (Local Pickup Plus parity, see CLAUDE.md §23)
+    Route::resource('shipping-zones', ShippingController::class)->except(['show'])->parameters(['shipping-zones' => 'zone']);
+    Route::post('shipping-zones/{zone}/methods', [ShippingController::class, 'storeMethod'])->name('shipping-zones.methods.store');
+    Route::patch('shipping-zones/{zone}/methods/{method}', [ShippingController::class, 'updateMethod'])->name('shipping-zones.methods.update');
+    Route::delete('shipping-zones/{zone}/methods/{method}', [ShippingController::class, 'destroyMethod'])->name('shipping-zones.methods.destroy');
+
+    // LP-2 — Pickup locations (Local Pickup Plus parity, see CLAUDE.md §23)
+    Route::resource('pickup-locations', PickupLocationController::class)->except(['show'])->parameters(['pickup-locations' => 'pickupLocation']);
 
     // Phase 6 — CMS Pages
     Route::resource('cms-pages', CmsPageController::class)->except(['show'])->parameters(['cms-pages' => 'cmsPage:ulid']);

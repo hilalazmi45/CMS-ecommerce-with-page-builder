@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Storefront;
 
+use App\Domain\Addons\Exceptions\AddonValidationException;
 use App\Domain\Cart\Exceptions\CartException;
 use App\Domain\Cart\Models\Cart;
 use App\Domain\Cart\Models\CartItem;
@@ -59,9 +60,12 @@ class CartController extends Controller
                 $request->integer('product_id'),
                 $request->integer('quantity'),
                 $request->integer('variation_id') ?: null,
+                $request->input('addon_option_ids', []),
             );
         } catch (InsufficientStockException $e) {
             return back()->with('error', 'Sorry, there is not enough stock available.');
+        } catch (AddonValidationException $e) {
+            return back()->with('error', $e->getMessage());
         } catch (CartException $e) {
             return back()->with('error', $e->getMessage());
         }

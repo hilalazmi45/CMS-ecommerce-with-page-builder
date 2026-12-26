@@ -82,6 +82,12 @@ class PermissionRegistry
             // --- Reports ---
             'report.view' => 'View reports',
             'report.export' => 'Export reports',
+
+            // --- Phase LP-1: Shipping ---
+            'shipping.view' => 'View shipping zones and methods',
+            'shipping.create' => 'Create shipping zones and methods',
+            'shipping.update' => 'Update shipping zones and methods',
+            'shipping.delete' => 'Delete shipping zones and methods',
         ];
     }
 

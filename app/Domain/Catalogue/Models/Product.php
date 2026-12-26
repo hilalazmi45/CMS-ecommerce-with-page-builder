@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Catalogue\Models;
 
+use App\Domain\Addons\Models\ProductAddonGroup;
 use App\Domain\Media\Models\Media;
 use App\Http\Middleware\CacheStorefrontPage;
 use App\Models\User;
@@ -94,6 +95,12 @@ class Product extends Model
     public function variations(): HasMany
     {
         return $this->hasMany(ProductVariation::class);
+    }
+
+    /** @return HasMany<ProductAddonGroup, $this> */
+    public function addonGroups(): HasMany
+    {
+        return $this->hasMany(ProductAddonGroup::class)->orderBy('sort_order');
     }
 
     /** @return BelongsTo<User, $this> */
