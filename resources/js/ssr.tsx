@@ -8,11 +8,15 @@ import type { ComponentType } from 'react';
 
 const appName = (import.meta.env.VITE_APP_NAME as string | undefined) ?? 'Laravel';
 
+// Without this, one visitor's aborted request stops the whole SSR process.
+process.on('unhandledRejection', (error) => console.error('SSR request failed:', error));
+
 createServer((page) =>
     createInertiaApp({
         page,
         render: ReactDOMServer.renderToString,
-        title: (title) => `${title} - ${appName}`,
+        // Inertia prints <title> children unescaped on the server.
+        title: (title) => `${title.replace(/</g, '&lt;')} - ${appName}`,
         resolve: (name) =>
             // @inertiajs/react v3's ComponentResolver type omits `Promise<{ default: T }>`
             // even though its runtime (resolveComponent in dist/index.js) explicitly
@@ -38,4 +42,6 @@ createServer((page) =>
             return <App {...props} />;
         },
     }),
+    // The default is 0.0.0.0, which exposes render and shutdown to the network.
+    { host: '127.0.0.1' },
 );
