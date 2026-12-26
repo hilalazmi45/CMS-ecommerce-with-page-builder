@@ -8,8 +8,8 @@ Base branch: `main` (no staging or production branch). One feature branch and on
 
 | Phase | Scope | State |
 |---|---|---|
-| 0 | Save the add-ons, Buy Now, pickup and product page work | Committed on `feature/addons-pickup-pdp`, not pushed yet |
-| 1 | Prove Goravel on one real page, measure PHP vs Go | Done on `feature/go-phase-1`, waiting for approval to continue |
+| 0 | Save the add-ons, Buy Now, pickup and product page work | In review: PR from `feature/addons-pickup-pdp`. Merge first |
+| 1 | Prove Goravel on one real page, measure PHP vs Go | In review: PR from `feature/go-phase-1`. Phase 2 waits for approval |
 | 2 | Foundation: config, models, auth, roles, validation, parity tool | Next |
 | 3 | Catalogue, media, CMS, page builder | |
 | 4 | Pricing, tax, stock, coupons, shipping, add-ons, cart | |
