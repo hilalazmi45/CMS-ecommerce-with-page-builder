@@ -13,6 +13,7 @@ import (
 	"visual-commerce/app/http/controllers/account"
 	"visual-commerce/app/http/controllers/admin"
 	"visual-commerce/app/http/controllers/storefront"
+	"visual-commerce/app/http/inertia"
 	"visual-commerce/app/http/middleware"
 	"visual-commerce/app/http/session"
 )
@@ -20,6 +21,11 @@ import (
 func Web() {
 	facades.Route().Static("build", facades.App().PublicPath("build"))
 	facades.Route().Static("storage", facades.App().PublicPath("storage"))
+
+	facades.Route().Fallback(func(ctx contractshttp.Context) contractshttp.Response {
+		ctx.Response().Header("Cache-Control", "no-cache, private")
+		return inertia.NotFound(ctx)
+	})
 
 	facades.Route().Middleware(session.Start{}, middleware.Web{}).Group(func(r route.Router) {
 		r.Get("/product/{product}", storefront.ShowProduct).Name("storefront.product")

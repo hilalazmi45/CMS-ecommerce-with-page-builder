@@ -85,7 +85,7 @@ func Logout(ctx contractshttp.Context) contractshttp.Response {
 		return inertia.Fail(ctx, err)
 	}
 
-	return inertia.To(ctx, "/")
+	return inertia.To(ctx, "")
 }
 
 // loginKey treats "Ádmin" as "admin", because MySQL finds the same account for both.

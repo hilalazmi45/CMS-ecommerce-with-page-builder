@@ -54,7 +54,7 @@ func TestSignedOutSessionStaysGone(t *testing.T) {
 		slow.get("/slow")
 	}()
 	<-reached
-	c.post("/logout", nil).redirectsTo(t, "/")
+	c.post("/logout", nil).redirectsTo(t, "")
 	close(release)
 	<-finished
 

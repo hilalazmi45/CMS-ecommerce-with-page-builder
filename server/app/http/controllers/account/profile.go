@@ -41,5 +41,5 @@ func DeleteProfile(ctx contractshttp.Context) contractshttp.Response {
 		return inertia.Fail(ctx, err)
 	}
 
-	return inertia.To(ctx, "/")
+	return inertia.To(ctx, "")
 }

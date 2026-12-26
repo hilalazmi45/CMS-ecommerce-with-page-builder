@@ -12,15 +12,14 @@ import (
 
 // Back returns to the page the visitor came from, never to another site.
 func Back(ctx contractshttp.Context) contractshttp.Response {
-	target := auth.PreviousURL(ctx)
-	if target == "" {
-		target = support.AppURL() + "/"
+	if target := auth.PreviousURL(ctx); target != "" {
+		return redirect(ctx, target)
 	}
 
-	return redirect(ctx, target)
+	return To(ctx, "")
 }
 
-// To redirects to a path of this site.
+// To redirects to a path of this site; the home page is "", as in Laravel.
 func To(ctx contractshttp.Context, path string) contractshttp.AbortableResponse {
 	return redirect(ctx, support.AppURL()+path)
 }

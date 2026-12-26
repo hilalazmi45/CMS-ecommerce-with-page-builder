@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"encoding/json"
 	"net/http"
 	"slices"
 	"testing"
@@ -29,7 +30,9 @@ func TestAdminIsClosedToCustomers(t *testing.T) {
 		c.post("/admin/users", map[string]any{}).hasStatus(t, http.StatusForbidden)
 	}
 
-	newClient(t).get("/admin").redirectsTo(t, "/login")
+	for _, path := range adminPages {
+		newClient(t).get(path).redirectsTo(t, "/login")
+	}
 }
 
 func TestStaffSeeOnlyWhatTheirRoleAllows(t *testing.T) {
@@ -42,12 +45,33 @@ func TestStaffSeeOnlyWhatTheirRoleAllows(t *testing.T) {
 		c.get(path).hasStatus(t, http.StatusForbidden)
 	}
 	c.send("DELETE", "/admin/users/"+target.Ulid, nil).hasStatus(t, http.StatusForbidden)
+	c.post("/admin/roles", map[string]any{"name": "Mine", "slug": "mine", "level": 9}).hasStatus(t, http.StatusForbidden)
 
 	admin := signedIn(t, newUser(t, "administrator"))
 	for _, path := range adminPages {
 		admin.get(path).page(t)
 	}
 	admin.get("/admin/users/01HZZZZZZZZZZZZZZZZZZZZZZZ/edit").hasStatus(t, http.StatusNotFound)
+}
+
+func TestRoleChangesApplyAtOnce(t *testing.T) {
+	fresh(t)
+	reader := newRole(t, "reader", 6, "catalogue.view")
+	newRole(t, "editor", 6, "catalogue.view", "cms.view")
+	c := signedIn(t, newUser(t, "reader", "editor"))
+	permissions := func() []string {
+		var auth identity.AuthResource
+		c.get("/admin").prop(t, "auth", &auth)
+		return auth.Permissions
+	}
+
+	if got, want := permissions(), []string{"catalogue.view", "cms.view"}; !slices.Equal(got, want) {
+		t.Fatalf("permissions of both roles = %v; want %v", got, want)
+	}
+	check(t, identity.SyncPermissions(facades.Orm().Query(), reader.ID, permissionIDs(t, "media.view")))
+	if got, want := permissions(), []string{"catalogue.view", "cms.view", "media.view"}; !slices.Equal(got, want) {
+		t.Fatalf("permissions after a change = %v; want %v", got, want)
+	}
 }
 
 func userForm(user *identity.User, changes map[string]any) map[string]any {
@@ -141,7 +165,8 @@ func TestNobodyGivesMoreThanTheyHave(t *testing.T) {
 
 func TestManagingUsers(t *testing.T) {
 	fresh(t)
-	c := signedIn(t, newUser(t, "administrator"))
+	admin := newUser(t, "administrator")
+	c := signedIn(t, admin)
 	marketing := roleID(t, "marketing")
 
 	c.post("/admin/users", map[string]any{
@@ -181,11 +206,23 @@ func TestManagingUsers(t *testing.T) {
 	equal(t, "message", c.flash().Success, "User deleted successfully.")
 	c.get(path+"/edit").hasStatus(t, http.StatusNotFound)
 
-	var actions []string
-	check(t, facades.Orm().Query().Model(&activity.Entry{}).Where("module", "user").OrderBy("id").Pluck("action", &actions))
-	if !slices.Equal(actions, []string{"created", "updated", "deleted"}) {
-		t.Fatalf("activity log = %v", actions)
+	var entries []activity.Entry
+	check(t, facades.Orm().Query().Where("module", "user").OrderBy("id").Find(&entries))
+	equal(t, "log entries", len(entries), 3)
+	for i, action := range []string{"created", "updated", "deleted"} {
+		equal(t, "logged action", entries[i].Action, action)
+		equal(t, "logged by", *entries[i].UserID, admin.ID)
+		equal(t, "logged entity", *entries[i].EntityType, `App\Models\User`)
 	}
+	type values struct {
+		Name, Email string
+		IsActive    bool `json:"is_active"`
+	}
+	var before, after values
+	check(t, json.Unmarshal(entries[1].OldValues, &before))
+	check(t, json.Unmarshal(entries[1].NewValues, &after))
+	equal(t, "values before", before, values{"Sam", "sam@example.test", true})
+	equal(t, "values after", after, values{"Samira", "sam@example.test", false})
 }
 
 func TestUserFormMessages(t *testing.T) {

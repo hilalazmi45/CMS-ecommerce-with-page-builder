@@ -26,9 +26,30 @@ func TestSignInAndOut(t *testing.T) {
 	equal(t, "user after signing in", c.user(), user.Email)
 	c.get("/login").redirectsTo(t, "/dashboard")
 
-	c.post("/logout", nil).redirectsTo(t, "/")
+	c.post("/logout", nil).redirectsTo(t, "")
 	equal(t, "user after signing out", c.user(), "")
 	c.get("/dashboard").redirectsTo(t, "/login")
+}
+
+func TestAccountScreens(t *testing.T) {
+	fresh(t)
+	guest, user := newClient(t), signedIn(t, newUser(t))
+
+	for _, test := range []struct {
+		c               *client
+		path, component string
+	}{
+		{guest, "/login", "Auth/Login"},
+		{guest, "/register", "Auth/Register"},
+		{guest, "/forgot-password", "Auth/ForgotPassword"},
+		{guest, "/reset-password/any-token", "Auth/ResetPassword"},
+		{user, "/verify-email", "Auth/VerifyEmail"},
+		{user, "/confirm-password", "Auth/ConfirmPassword"},
+		{user, "/dashboard", "Dashboard"},
+		{user, "/profile", "Profile/Edit"},
+	} {
+		equal(t, test.path, test.c.get(test.path).page(t).Component, test.component)
+	}
 }
 
 func TestSignInRefusals(t *testing.T) {
@@ -177,7 +198,7 @@ func TestRememberMe(t *testing.T) {
 	})
 	t.Run("ends when signing out", func(t *testing.T) {
 		c, cookie := remembered(t)
-		c.post("/logout", nil).redirectsTo(t, "/")
+		c.post("/logout", nil).redirectsTo(t, "")
 		equal(t, "cookie", c.cookie("remember_web"), "")
 		equal(t, "user with a copied cookie", visitWith(t, cookie), "")
 	})
@@ -400,7 +421,7 @@ func TestProfile(t *testing.T) {
 
 	c.send("DELETE", "/profile", map[string]any{"password": "wrong"})
 	equal(t, "wrong password", c.errors()["password"], "The password is incorrect.")
-	c.send("DELETE", "/profile", map[string]any{"password": password}).redirectsTo(t, "/")
+	c.send("DELETE", "/profile", map[string]any{"password": password}).redirectsTo(t, "")
 	equal(t, "user", c.user(), "")
 	newClient(t).signIn("new@example.test", password).redirectsTo(t, "/previous")
 }
@@ -419,6 +440,9 @@ func TestEmailVerification(t *testing.T) {
 	c.get(strings.Replace(link, expires, expires+"0", 1)).hasStatus(t, 403)
 	c.get(strings.Replace(link, "signature=", "signature=0", 1)).hasStatus(t, 403)
 	signedIn(t, newUser(t)).get(link).hasStatus(t, 403)
+	setUser(t, user, "email", "moved@example.test")
+	c.get(link).hasStatus(t, 403)
+	setUser(t, user, "email", user.Email)
 	equal(t, "verified", reload(t, user).EmailVerifiedAt.Valid, false)
 
 	c.get(link).redirectsTo(t, "/dashboard?verified=1")
