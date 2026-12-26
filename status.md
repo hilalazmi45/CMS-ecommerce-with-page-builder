@@ -66,6 +66,7 @@ Carried forward:
 
 - Selling a bundle add-on does not reduce the linked product's stock. The admin form cannot link products yet.
 - A "free shipping" method with a cost shows "Free", but the cost is charged and included in the total.
+- On mobile, the checkout page is wider than the screen (448 px on a 375 px screen), because the form grid in `Checkout.tsx` has no `grid-cols-1`.
 
 ## Key paths
 
