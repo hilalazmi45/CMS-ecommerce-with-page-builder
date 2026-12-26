@@ -55,24 +55,17 @@ func (s *Server) Shutdown() error {
 
 func trustProxies(proxies []netip.Prefix, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !fromProxy(proxies, r.RemoteAddr) {
+		client := ""
+		if peer, err := netip.ParseAddrPort(r.RemoteAddr); err == nil && isProxy(proxies, peer.Addr()) {
+			client = clientAddress(proxies, r.Header.Values("X-Forwarded-For"))
+		}
+
+		r.Header.Del("X-Real-Ip")
+		if client == "" {
 			r.Header.Del("X-Forwarded-For")
-			r.Header.Del("X-Real-Ip")
+		} else {
+			r.Header.Set("X-Forwarded-For", client)
 		}
 		next.ServeHTTP(w, r)
 	})
-}
-
-func fromProxy(proxies []netip.Prefix, remote string) bool {
-	address, err := netip.ParseAddrPort(remote)
-	if err != nil {
-		return false
-	}
-	for _, proxy := range proxies {
-		if proxy.Contains(address.Addr().Unmap()) {
-			return true
-		}
-	}
-
-	return false
 }

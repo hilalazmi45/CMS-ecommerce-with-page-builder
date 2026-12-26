@@ -3,6 +3,7 @@ package http
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -43,5 +44,43 @@ func TestParseProxiesRejectsTypos(t *testing.T) {
 		if _, err := parseProxies(list); err == nil {
 			t.Errorf("parseProxies(%q) accepted a bad value", list)
 		}
+	}
+}
+
+func TestForwardedForKeepsOnlyTheAddressOurProxySaw(t *testing.T) {
+	proxies, err := parseProxies("10.0.0.0/8")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tests := map[string]struct {
+		headers []string
+		want    string
+	}{
+		"client adds its own":     {[]string{"1.1.1.1, 203.0.113.9"}, "203.0.113.9"},
+		"client sends two values": {[]string{"1.1.1.1", "203.0.113.9"}, "203.0.113.9"},
+		"two of our proxies":      {[]string{"1.1.1.1, 203.0.113.9, 10.9.9.9"}, "203.0.113.9"},
+		"only our proxies":        {[]string{"10.8.8.8, 10.9.9.9"}, "10.8.8.8"},
+		"IPv6":                    {[]string{"1.1.1.1, 2001:db8::7"}, "2001:db8::7"},
+		"not an address":          {[]string{"203.0.113.9, unknown"}, ""},
+		"no header":               {nil, ""},
+	}
+
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			request := httptest.NewRequest(http.MethodGet, "/", nil)
+			request.RemoteAddr = "10.1.2.3:1234"
+			request.Header["X-Forwarded-For"] = test.headers
+			request.Header.Set("X-Real-Ip", "1.1.1.1")
+
+			trustProxies(proxies, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+				if got := r.Header.Values("X-Forwarded-For"); strings.Join(got, "|") != test.want {
+					t.Errorf("X-Forwarded-For = %q; want %q", got, test.want)
+				}
+				if got := r.Header.Get("X-Real-Ip"); got != "" {
+					t.Errorf("X-Real-Ip = %q; want it removed", got)
+				}
+			})).ServeHTTP(httptest.NewRecorder(), request)
+		})
 	}
 }

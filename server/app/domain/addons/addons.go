@@ -145,6 +145,11 @@ func activeLinkedProducts(ctx context.Context, groups []Group) (map[uint64]bool,
 	return active, err
 }
 
+// sellable is false for a bundle whose linked product is no longer sold.
+func (o Option) sellable(activeProducts map[uint64]bool) bool {
+	return o.LinkedProductID == nil || activeProducts[*o.LinkedProductID]
+}
+
 func build(groups []Group, optionIDs []uint64, activeProducts map[uint64]bool) (Configuration, error) {
 	type entry struct {
 		group  *Group
@@ -175,9 +180,8 @@ func build(groups []Group, optionIDs []uint64, activeProducts map[uint64]bool) (
 		if option.ManageAvailability && !option.IsAvailable {
 			return nil, invalid("Add-on option %d is currently unavailable.", id)
 		}
-		// A bundle whose linked product is gone is dropped, not rejected.
-		if option.LinkedProductID != nil && !activeProducts[*option.LinkedProductID] {
-			continue
+		if !option.sellable(activeProducts) {
+			return nil, invalid("Add-on option %d is currently unavailable.", id)
 		}
 
 		counts[group.ID]++
@@ -206,6 +210,51 @@ func build(groups []Group, optionIDs []uint64, activeProducts map[uint64]bool) (
 	}
 
 	return configuration, nil
+}
+
+// AtCurrentPrices re-prices stored selections from the database, so the cart shows
+// what checkout charges. Every selection is empty while the add-on engine is off.
+func AtCurrentPrices(ctx context.Context, stored []Configuration) ([]Configuration, error) {
+	if !facades.Config().GetBool("commerce.addons.enabled") {
+		return make([]Configuration, len(stored)), nil
+	}
+
+	var ids []any
+	for _, configuration := range stored {
+		for _, selection := range configuration {
+			ids = append(ids, selection.OptionID)
+		}
+	}
+	if len(ids) == 0 {
+		return stored, nil
+	}
+
+	var options []Option
+	if err := facades.Orm().WithContext(ctx).Query().WhereIn("id", ids).Get(&options); err != nil {
+		return nil, err
+	}
+
+	return reprice(stored, options), nil
+}
+
+// reprice keeps the stored price of an option that no longer exists; checkout refuses it.
+func reprice(stored []Configuration, options []Option) []Configuration {
+	prices := make(map[uint64]int64, len(options))
+	for _, option := range options {
+		prices[option.ID] = option.PriceDelta
+	}
+
+	current := make([]Configuration, len(stored))
+	for i, configuration := range stored {
+		current[i] = slices.Clone(configuration)
+		for j, selection := range configuration {
+			if price, ok := prices[selection.OptionID]; ok {
+				current[i][j].PriceDelta = price
+			}
+		}
+	}
+
+	return current
 }
 
 type OptionResource struct {
@@ -240,11 +289,21 @@ func ForProduct(ctx context.Context, productID uint64) ([]GroupResource, error) 
 		}).
 		Where("product_id", productID).Where("is_active", true).OrderBy("sort_order").
 		Get(&groups)
+	if err != nil {
+		return resources, err
+	}
+
+	active, err := activeLinkedProducts(ctx, groups)
+	if err != nil {
+		return resources, err
+	}
 
 	for _, g := range groups {
 		options := make([]OptionResource, 0, len(g.Options))
 		for _, o := range g.Options {
-			options = append(options, OptionResource{ID: o.ID, Label: o.Label, PriceDelta: o.PriceDelta, IsDefault: o.IsDefault})
+			if o.sellable(active) {
+				options = append(options, OptionResource{ID: o.ID, Label: o.Label, PriceDelta: o.PriceDelta, IsDefault: o.IsDefault})
+			}
 		}
 		resources = append(resources, GroupResource{
 			ID: g.ID, Name: g.Name, Type: g.Type, SelectionMode: g.SelectionMode, IsRequired: g.IsRequired,
@@ -252,5 +311,5 @@ func ForProduct(ctx context.Context, productID uint64) ([]GroupResource, error) 
 		})
 	}
 
-	return resources, err
+	return resources, nil
 }

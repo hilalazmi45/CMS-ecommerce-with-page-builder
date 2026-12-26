@@ -106,10 +106,12 @@ func Add(ctx context.Context, cart *Cart, input AddInput) error {
 		if err != nil {
 			return notAvailable(err, "Product variation is not available.")
 		}
+	} else if product.Type == "variable" {
+		return &Error{"Please choose a product option first."}
 	}
 
 	configuration := addons.Configuration{}
-	if facades.Config().GetBool("commerce.addons.enabled") && len(input.OptionIDs) > 0 {
+	if facades.Config().GetBool("commerce.addons.enabled") {
 		var err error
 		if configuration, err = addons.Validate(ctx, product.ID, input.OptionIDs); err != nil {
 			return err
@@ -248,6 +250,17 @@ func Summarise(ctx context.Context, cart *Cart, appURL string) (Summary, error) 
 		return summary, errCouponsNotPorted
 	}
 
+	stored := make([]addons.Configuration, len(items))
+	for i := range items {
+		if err := items[i].AddonConfig.Decode(&stored[i]); err != nil {
+			return summary, err
+		}
+	}
+	selections, err := addons.AtCurrentPrices(ctx, stored)
+	if err != nil {
+		return summary, err
+	}
+
 	subtotal, err := pricing.Of(0, currency)
 	if err != nil {
 		return summary, err
@@ -261,7 +274,7 @@ func Summarise(ctx context.Context, cart *Cart, appURL string) (Summary, error) 
 		}
 
 		unit := pricing.Money{
-			Minor:    max(0, item.Product.UnitPrice(item.Variation)+item.AddonPriceDelta),
+			Minor:    max(0, item.Product.UnitPrice(item.Variation)+selections[i].PriceDelta()),
 			Currency: currency,
 		}
 		total := unit.Multiply(item.Quantity)
@@ -269,11 +282,7 @@ func Summarise(ctx context.Context, cart *Cart, appURL string) (Summary, error) 
 			return summary, err
 		}
 
-		line, err := lineFor(item, unit.Minor, total.Minor, appURL)
-		if err != nil {
-			return summary, err
-		}
-		summary.Items = append(summary.Items, line)
+		summary.Items = append(summary.Items, lineFor(item, selections[i], unit.Minor, total.Minor, appURL))
 	}
 
 	summary.Totals = Totals{Subtotal: subtotal.Minor, Total: subtotal.Minor}
@@ -281,12 +290,7 @@ func Summarise(ctx context.Context, cart *Cart, appURL string) (Summary, error) 
 	return summary, nil
 }
 
-func lineFor(item *Item, unit, total int64, appURL string) (Line, error) {
-	var selections addons.Configuration
-	if err := item.AddonConfig.Decode(&selections); err != nil {
-		return Line{}, err
-	}
-
+func lineFor(item *Item, selections addons.Configuration, unit, total int64, appURL string) Line {
 	line := Line{
 		ID: item.ID, ProductID: item.ProductID, VariationID: item.VariationID,
 		Name: item.Product.Name, Sku: item.Product.Sku, Quantity: item.Quantity,
@@ -305,5 +309,5 @@ func lineFor(item *Item, unit, total int64, appURL string) (Line, error) {
 		line.Addons = append(line.Addons, AddonLine{GroupName: s.GroupName, OptionLabel: s.OptionLabel, PriceDelta: s.PriceDelta})
 	}
 
-	return line, nil
+	return line
 }

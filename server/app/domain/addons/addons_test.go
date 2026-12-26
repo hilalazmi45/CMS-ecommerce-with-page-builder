@@ -55,10 +55,23 @@ func TestBuildRejectsBadSelections(t *testing.T) {
 	}
 }
 
-func TestInactiveLinkedProductIsDropped(t *testing.T) {
+func TestInactiveLinkedProductIsRefused(t *testing.T) {
 	configuration, err := build(groups(), []uint64{20}, nil)
-	if err != nil || len(configuration) != 0 {
+	var invalid *ValidationError
+	if !errors.As(err, &invalid) || invalid.Message != "Add-on option 20 is currently unavailable." {
 		t.Fatalf("build() = %+v, %v", configuration, err)
+	}
+}
+
+func TestRepriceUsesCurrentPrices(t *testing.T) {
+	stored := []Configuration{{{OptionID: 11, PriceDelta: 9900}, {OptionID: 99, PriceDelta: 700}}, nil}
+
+	current := reprice(stored, []Option{{ID: 11, PriceDelta: 50000}})
+	if got := current[0].PriceDelta(); got != 50700 {
+		t.Fatalf("re-priced delta = %d; want the new price plus the deleted option's old one", got)
+	}
+	if len(current) != 2 || len(current[1]) != 0 || stored[0][0].PriceDelta != 9900 {
+		t.Fatalf("reprice() = %+v, stored = %+v", current, stored)
 	}
 }
 

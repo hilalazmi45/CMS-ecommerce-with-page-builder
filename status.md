@@ -8,8 +8,8 @@ Base branch: `main` (no staging or production branch). One feature branch and on
 
 | Phase | Scope | State |
 |---|---|---|
-| 0 | Save the add-ons, Buy Now, pickup and product page work | In review: PR from `feature/addons-pickup-pdp`. Merge first |
-| 1 | Prove Goravel on one real page, measure PHP vs Go | In review: PR from `feature/go-phase-1`. Phase 2 waits for approval |
+| 0 | Save the add-ons, Buy Now, pickup and product page work | Reviewed and corrected: PR from `feature/addons-pickup-pdp`. Merge first |
+| 1 | Prove Goravel on one real page, measure PHP vs Go | Reviewed and corrected: PR from `feature/go-phase-1`. Phase 2 waits for approval |
 | 2 | Foundation: config, models, auth, roles, validation, parity tool | Next |
 | 3 | Catalogue, media, CMS, page builder | |
 | 4 | Pricing, tax, stock, coupons, shipping, add-ons, cart | |
@@ -24,7 +24,7 @@ Pest 554 passed. Vitest 157 passed. tsc, ESLint, Pint and PHPStan clean.
 
 ## Phase 1 result
 
-`/product/{slug}` (with SSR and `route()`) and `POST /cart/add` run in Go. Compared with PHP: 12 of 12 product pages return the same JSON, and 17 of 18 add-to-cart cases match. The one difference is listed under Phase 2.
+`/product/{slug}` (with SSR and `route()`) and `POST /cart/add` run in Go. Compared with PHP: 12 of 12 product pages return the same JSON, and 23 of 24 cart cases match, including the corrections from review. The one difference is listed under Phase 2.
 
 Measured on one 8-core Mac that also ran MySQL, Node and the load tester. PHP: php-fpm with 16 workers behind Apache, OPcache, cached config and routes. No page cache on either side.
 
@@ -65,7 +65,12 @@ Measured on one 8-core Mac that also ran MySQL, Node and the load tester. PHP: p
 ## Open questions
 
 - Load target: 50,000 users at the same time, or per day?
-- Checkout shows no shipping methods until the customer edits State or Country (`resources/js/Pages/Storefront/Checkout.tsx`, the effect that calls `fetchMethods`). Older than this work. Fix it?
+
+## Noticed, not fixed
+
+- Selling a bundle add-on does not reduce the linked product's stock. The admin form cannot link products yet.
+- On desktop checkout, the sticky order summary covers the Place Order button once the page is scrolled.
+- A "free shipping" method with a cost shows "Free", but the cost is charged and included in the total.
 
 ## Key paths
 
