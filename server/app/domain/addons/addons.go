@@ -12,10 +12,13 @@ import (
 	"github.com/goravel/framework/contracts/database/orm"
 	"github.com/goravel/framework/facades"
 	"gorm.io/gorm"
+
+	"visual-commerce/app/support"
 )
 
 type Option struct {
 	ID                 uint64
+	Ulid               string
 	AddonGroupID       uint64
 	Label              string
 	Sku                *string
@@ -26,6 +29,8 @@ type Option struct {
 	IsAvailable        bool
 	SortOrder          uint
 	IsActive           bool
+	CreatedAt          support.Time
+	UpdatedAt          support.Time
 	DeletedAt          gorm.DeletedAt
 }
 
@@ -33,6 +38,7 @@ func (Option) TableName() string { return "product_addon_options" }
 
 type Group struct {
 	ID            uint64
+	Ulid          string
 	ProductID     uint64
 	Name          string
 	Type          string
@@ -42,6 +48,8 @@ type Group struct {
 	MaxSelections *int
 	SortOrder     uint
 	IsActive      bool
+	CreatedAt     support.Time
+	UpdatedAt     support.Time
 	DeletedAt     gorm.DeletedAt
 	Options       []Option `gorm:"foreignKey:AddonGroupID"`
 }

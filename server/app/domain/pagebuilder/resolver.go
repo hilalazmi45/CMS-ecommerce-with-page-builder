@@ -13,20 +13,13 @@ type Condition struct {
 	Rule string `json:"rule"`
 }
 
-type Template struct {
-	ID         uint64
-	Type       string
-	Content    support.JSON
-	Conditions support.JSON
-}
-
 // MatchedContent returns the content of the most specific active template of
 // one type, or nil. Ties go to the most recently updated.
 func MatchedContent(ctx context.Context, templateType string, page Context) (support.JSON, error) {
 	var templates []Template
-	err := facades.Orm().WithContext(ctx).Query().Table("page_builder_theme_templates").
+	err := facades.Orm().WithContext(ctx).Query().
 		Select("id", "type", "content", "conditions").
-		Where("is_active", true).Where("type", templateType).WhereNull("deleted_at").
+		Where("is_active", true).Where("type", templateType).
 		OrderByDesc("updated_at").OrderByDesc("id").
 		Get(&templates)
 	if err != nil {

@@ -2,8 +2,7 @@ import { createInertiaApp } from '@inertiajs/react';
 import createServer from '@inertiajs/react/server';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import ReactDOMServer from 'react-dom/server';
-import { RouteName } from 'ziggy-js';
-import { route } from '../../vendor/tightenco/ziggy';
+import { route, type RouteName } from 'ziggy-js';
 import type { ComponentType } from 'react';
 
 const appName = (import.meta.env.VITE_APP_NAME as string | undefined) ?? 'Laravel';

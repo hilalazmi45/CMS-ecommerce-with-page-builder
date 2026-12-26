@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/url"
 	"strings"
-	"time"
 
 	"github.com/goravel/framework/contracts/database/orm"
 	frameworkerrors "github.com/goravel/framework/errors"
@@ -31,8 +30,9 @@ type Cart struct {
 	SessionID  *string
 	Type       string
 	CouponCode *string
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
+	ExpiresAt  support.Time
+	CreatedAt  support.Time
+	UpdatedAt  support.Time
 	Items      []Item `gorm:"foreignKey:CartID"`
 }
 
@@ -47,8 +47,9 @@ type Item struct {
 	AddonConfig      support.JSON
 	AddonFingerprint string
 	AddonPriceDelta  int64
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
+	Meta             support.JSON
+	CreatedAt        support.Time
+	UpdatedAt        support.Time
 	Product          *catalogue.Product   `gorm:"foreignKey:ProductID"`
 	Variation        *catalogue.Variation `gorm:"foreignKey:VariationID"`
 }
@@ -57,27 +58,55 @@ func (Item) TableName() string { return "cart_items" }
 
 func query(ctx context.Context) orm.Query { return facades.Orm().WithContext(ctx).Query() }
 
-// ForGuest finds the standard cart of a guest session, creating it on request.
-func ForGuest(ctx context.Context, token string, create bool) (*Cart, error) {
-	if token == "" {
+const (
+	standard = "standard"
+	// express is the single-purchase cart behind Buy Now.
+	express = "express"
+)
+
+// Owner is the signed-in user, or else the guest who holds the token.
+type Owner struct {
+	UserID uint64
+	Token  string
+}
+
+// Find returns the shopper's standard cart, creating it on request.
+func Find(ctx context.Context, owner Owner, create bool) (*Cart, error) {
+	cart, err := find(query(ctx), standard, owner)
+	if cart != nil || err != nil || !create || owner == (Owner{}) {
+		return cart, err
+	}
+
+	return newCart(query(ctx), owner)
+}
+
+func find(tx orm.Query, kind string, owner Owner) (*Cart, error) {
+	switch {
+	case owner.UserID != 0:
+		tx = tx.Where("user_id", owner.UserID)
+	case owner.Token != "":
+		tx = tx.Where("session_id", owner.Token)
+	default:
 		return nil, nil
 	}
 
-	var cart Cart
-	err := query(ctx).Where("session_id", token).Where("type", "standard").FirstOrFail(&cart)
-	if err == nil {
-		return &cart, nil
-	}
-	if !errors.Is(err, frameworkerrors.OrmRecordNotFound) {
+	var carts []Cart
+	if err := tx.Where("type", kind).OrderBy("id").Limit(1).Get(&carts); err != nil || len(carts) == 0 {
 		return nil, err
 	}
-	if !create {
-		return nil, nil
+
+	return &carts[0], nil
+}
+
+func newCart(tx orm.Query, owner Owner) (*Cart, error) {
+	cart := &Cart{Ulid: support.NewULID(), Type: standard}
+	if owner.UserID != 0 {
+		cart.UserID = &owner.UserID
+	} else {
+		cart.SessionID = &owner.Token
 	}
 
-	cart = Cart{Ulid: support.NewULID(), SessionID: &token, Type: "standard"}
-
-	return &cart, query(ctx).Create(&cart)
+	return cart, tx.Create(cart)
 }
 
 type AddInput struct {
@@ -118,32 +147,25 @@ func Add(ctx context.Context, cart *Cart, input AddInput) error {
 		}
 	}
 
-	line := query(ctx).Where("cart_id", cart.ID).Where("product_id", product.ID).
-		Where("addon_fingerprint", configuration.Fingerprint())
+	var variationID *uint64
 	if variation != nil {
-		line = line.Where("variation_id", variation.ID)
-	} else {
-		line = line.WhereNull("variation_id")
+		variationID = &variation.ID
 	}
-
-	var existing []Item
-	if err := line.Limit(1).Get(&existing); err != nil {
+	existing, err := sameLine(query(ctx), cart.ID, product.ID, variationID, configuration.Fingerprint())
+	if err != nil {
 		return err
 	}
 
 	quantity := input.Quantity
-	if len(existing) > 0 {
-		quantity += existing[0].Quantity
+	if existing != nil {
+		quantity += existing.Quantity
 	}
 	if !purchasable(&product, variation, quantity) {
 		return ErrInsufficientStock
 	}
 
-	if len(existing) > 0 {
-		_, err := query(ctx).Model(&Item{}).Where("id", existing[0].ID).Update(map[string]any{
-			"quantity": quantity, "updated_at": time.Now().UTC(),
-		})
-		return err
+	if existing != nil {
+		return setQuantity(query(ctx), existing.ID, quantity)
 	}
 
 	snapshot, err := facades.App().GetJson().Marshal(configuration)
@@ -152,14 +174,36 @@ func Add(ctx context.Context, cart *Cart, input AddInput) error {
 	}
 
 	item := Item{
-		CartID: cart.ID, ProductID: product.ID, Quantity: quantity, AddonConfig: snapshot,
+		CartID: cart.ID, ProductID: product.ID, VariationID: variationID, Quantity: quantity, AddonConfig: snapshot,
 		AddonFingerprint: configuration.Fingerprint(), AddonPriceDelta: configuration.PriceDelta(),
-	}
-	if variation != nil {
-		item.VariationID = &variation.ID
 	}
 
 	return query(ctx).Omit("Product", "Variation").Create(&item)
+}
+
+// sameLine finds the line that holds exactly this selection.
+func sameLine(tx orm.Query, cartID, productID uint64, variationID *uint64, fingerprint string) (*Item, error) {
+	tx = tx.Where("cart_id", cartID).Where("product_id", productID).Where("addon_fingerprint", fingerprint)
+	if variationID != nil {
+		tx = tx.Where("variation_id", *variationID)
+	} else {
+		tx = tx.WhereNull("variation_id")
+	}
+
+	var items []Item
+	if err := tx.Limit(1).Get(&items); err != nil || len(items) == 0 {
+		return nil, err
+	}
+
+	return &items[0], nil
+}
+
+func setQuantity(tx orm.Query, itemID uint64, quantity int64) error {
+	_, err := tx.Model(&Item{}).Where("id", itemID).Update(map[string]any{
+		"quantity": quantity, "updated_at": support.Now(),
+	})
+
+	return err
 }
 
 func notAvailable(err error, message string) error {
@@ -171,20 +215,24 @@ func notAvailable(err error, message string) error {
 }
 
 func purchasable(p *catalogue.Product, v *catalogue.Variation, quantity int64) bool {
+	available, limited := stock(p, v)
+	return !limited || available >= quantity
+}
+
+// stock is what can still be sold; limited is false when any quantity may be.
+func stock(p *catalogue.Product, v *catalogue.Variation) (available int64, limited bool) {
 	managed, backorders, onHand, reserved := p.ManageStock, p.Backorders, p.StockQuantity, p.ReservedQuantity
 	if v != nil {
 		managed, backorders, onHand, reserved = v.ManageStock, v.Backorders, v.StockQuantity, v.ReservedQuantity
 	}
 	if !managed || backorders != "no" {
-		return true
+		return 0, false
 	}
-
-	var available int64
 	if onHand != nil {
 		available = *onHand
 	}
 
-	return available-reserved >= quantity
+	return available - reserved, true
 }
 
 type AddonLine struct {

@@ -14,6 +14,8 @@ type Time struct {
 
 func NewTime(t time.Time) Time { return Time{Time: t.UTC(), Valid: true} }
 
+func Now() Time { return NewTime(time.Now()) }
+
 func (t *Time) Scan(value any) error {
 	if value == nil {
 		*t = Time{}
@@ -35,7 +37,8 @@ func (t Time) Value() (driver.Value, error) {
 		return nil, nil
 	}
 
-	return t.Time, nil
+	// Laravel stores whole seconds; MySQL would round up instead.
+	return t.Truncate(time.Second), nil
 }
 
 func (t Time) MarshalJSON() ([]byte, error) {

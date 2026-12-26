@@ -2,7 +2,6 @@ package storefront
 
 import (
 	"errors"
-	"net/http"
 
 	contractshttp "github.com/goravel/framework/contracts/http"
 
@@ -21,7 +20,7 @@ func ShowProduct(ctx contractshttp.Context) contractshttp.Response {
 
 	product, err := catalogue.FindBySlug(request, ctx.Request().Route("product"))
 	if errors.Is(err, catalogue.ErrNotFound) {
-		return ctx.Response().String(http.StatusNotFound, "Not Found")
+		return inertia.NotFound(ctx)
 	}
 	if err != nil {
 		return inertia.Fail(ctx, err)

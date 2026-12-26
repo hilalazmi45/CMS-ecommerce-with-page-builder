@@ -62,3 +62,46 @@ func List[T any](items []T) []T {
 
 	return items
 }
+
+type Pair struct {
+	Key   string
+	Value any
+}
+
+// Object is a JSON object that keeps its key order, as a PHP array does. An
+// empty one is [], which is what PHP sends.
+type Object []Pair
+
+func (o Object) MarshalJSON() ([]byte, error) {
+	if len(o) == 0 {
+		return []byte("[]"), nil
+	}
+
+	out := []byte{'{'}
+	for i, pair := range o {
+		key, err := json.Marshal(pair.Key)
+		if err != nil {
+			return nil, err
+		}
+		value, err := json.Marshal(pair.Value)
+		if err != nil {
+			return nil, err
+		}
+		if i > 0 {
+			out = append(out, ',')
+		}
+		out = append(append(append(out, key...), ':'), value...)
+	}
+
+	return append(out, '}'), nil
+}
+
+// Anys converts ids for the query builder's WhereIn.
+func Anys[T any](items []T) []any {
+	anys := make([]any, 0, len(items))
+	for _, item := range items {
+		anys = append(anys, item)
+	}
+
+	return anys
+}

@@ -1,0 +1,1448 @@
+{
+ "brands": [
+  {
+   "name": "Apple",
+   "slug": "apple",
+   "description": "Apple Inc."
+  },
+  {
+   "name": "Samsung",
+   "slug": "samsung",
+   "description": "Samsung Electronics"
+  },
+  {
+   "name": "Panasonic",
+   "slug": "panasonic",
+   "description": "Panasonic Corporation"
+  },
+  {
+   "name": "Sony",
+   "slug": "sony",
+   "description": "Sony Group Corporation"
+  }
+ ],
+ "categories": [
+  {
+   "name": "Mobiles & Tablets",
+   "slug": "mobiles-tablets",
+   "sort_order": 1
+  },
+  {
+   "name": "Computers & Laptops",
+   "slug": "computers-laptops",
+   "sort_order": 2
+  },
+  {
+   "name": "Home Appliances",
+   "slug": "home-appliances",
+   "sort_order": 3
+  },
+  {
+   "name": "TV & Audio",
+   "slug": "tv-audio",
+   "sort_order": 4
+  },
+  {
+   "name": "Cameras",
+   "slug": "cameras",
+   "sort_order": 5
+  },
+  {
+   "name": "Gaming",
+   "slug": "gaming",
+   "sort_order": 6
+  }
+ ],
+ "products": [
+  {
+   "sku": "APL-IP15PM-256",
+   "name": "Apple iPhone 15 Pro Max 256GB",
+   "slug": "apple-iphone-15-pro-max-256gb",
+   "type": "simple",
+   "brand": "apple",
+   "status": "active",
+   "category": "mobiles-tablets",
+   "image_url": "https://placehold.co/600x600/1d1d1f/ffffff?text=iPhone+15+Pro+Max",
+   "sale_price": 499900,
+   "is_featured": true,
+   "stock_status": "instock",
+   "regular_price": 549900,
+   "short_description": "The most advanced iPhone yet, featuring the A17 Pro chip and titanium design."
+  },
+  {
+   "sku": "APL-MBP14-M3",
+   "name": "Apple MacBook Pro 14\" M3 Pro",
+   "slug": "apple-macbook-pro-14-m3-pro",
+   "type": "simple",
+   "brand": "apple",
+   "status": "active",
+   "category": "computers-laptops",
+   "image_url": "https://placehold.co/600x600/1d1d1f/ffffff?text=MacBook+Pro+14",
+   "sale_price": null,
+   "is_featured": true,
+   "stock_status": "instock",
+   "regular_price": 849900,
+   "short_description": "Supercharged by M3 Pro — the most powerful MacBook Pro 14\" ever."
+  },
+  {
+   "sku": "SAM-GS24U-512",
+   "name": "Samsung Galaxy S24 Ultra 512GB",
+   "slug": "samsung-galaxy-s24-ultra-512gb",
+   "type": "simple",
+   "brand": "samsung",
+   "status": "active",
+   "category": "mobiles-tablets",
+   "image_url": "https://placehold.co/600x600/1b1b2f/ffffff?text=Galaxy+S24+Ultra",
+   "sale_price": 479900,
+   "is_featured": true,
+   "stock_status": "instock",
+   "regular_price": 529900,
+   "short_description": "Galaxy AI is here. The ultimate Galaxy experience with built-in S Pen."
+  },
+  {
+   "sku": "SAM-TV65-8K",
+   "name": "Samsung 65\" Neo QLED 8K TV",
+   "slug": "samsung-65-neo-qled-8k",
+   "type": "simple",
+   "brand": "samsung",
+   "status": "active",
+   "category": "tv-audio",
+   "image_url": "https://placehold.co/600x600/1b1b2f/ffffff?text=Samsung+Neo+QLED",
+   "sale_price": 1099900,
+   "is_featured": true,
+   "stock_status": "instock",
+   "regular_price": 1299900,
+   "short_description": "Quantum Matrix Technology for the deepest blacks and brightest highlights."
+  },
+  {
+   "sku": "PAN-AC15-INV",
+   "name": "Panasonic Inverter Air Conditioner 1.5HP",
+   "slug": "panasonic-inverter-ac-1-5hp",
+   "type": "simple",
+   "brand": "panasonic",
+   "status": "active",
+   "category": "home-appliances",
+   "image_url": "https://placehold.co/600x600/0066cc/ffffff?text=Panasonic+AC",
+   "sale_price": 169900,
+   "is_featured": false,
+   "stock_status": "instock",
+   "regular_price": 189900,
+   "short_description": "Energy-saving Inverter technology keeps your room perfectly cool."
+  },
+  {
+   "sku": "PAN-WM10-FL",
+   "name": "Panasonic Front Load Washer 10kg",
+   "slug": "panasonic-front-load-washer-10kg",
+   "type": "simple",
+   "brand": "panasonic",
+   "status": "active",
+   "category": "home-appliances",
+   "image_url": "https://placehold.co/600x600/0066cc/ffffff?text=Panasonic+Washer",
+   "sale_price": null,
+   "is_featured": false,
+   "stock_status": "instock",
+   "regular_price": 249900,
+   "short_description": "ActiveFoam System for powerful and thorough cleaning."
+  },
+  {
+   "sku": "SNY-TVA95L-55",
+   "name": "Sony Bravia XR A95L 55\" OLED 4K TV",
+   "slug": "sony-bravia-xr-a95l-55-oled",
+   "type": "simple",
+   "brand": "sony",
+   "status": "active",
+   "category": "tv-audio",
+   "image_url": "https://placehold.co/600x600/000000/ffffff?text=Sony+Bravia+OLED",
+   "sale_price": 899900,
+   "is_featured": true,
+   "stock_status": "instock",
+   "regular_price": 999900,
+   "short_description": "QD-OLED panel with Cognitive Processor XR for perfect picture."
+  },
+  {
+   "sku": "SAM-TS9U-256",
+   "name": "Samsung Galaxy Tab S9 Ultra 12GB/256GB",
+   "slug": "samsung-galaxy-tab-s9-ultra",
+   "type": "simple",
+   "brand": "samsung",
+   "status": "active",
+   "category": "mobiles-tablets",
+   "image_url": "https://placehold.co/600x600/1b1b2f/ffffff?text=Galaxy+Tab+S9",
+   "sale_price": 399900,
+   "is_featured": false,
+   "stock_status": "instock",
+   "regular_price": 449900,
+   "short_description": "The ultimate Galaxy Tab with a massive Dynamic AMOLED 2X display."
+  },
+  {
+   "sku": "APL-IPP12-M2",
+   "name": "Apple iPad Pro 12.9\" M2 256GB WiFi",
+   "slug": "apple-ipad-pro-12-m2-256gb",
+   "type": "simple",
+   "brand": "apple",
+   "status": "active",
+   "category": "mobiles-tablets",
+   "image_url": "https://placehold.co/600x600/1d1d1f/ffffff?text=iPad+Pro+12.9",
+   "sale_price": null,
+   "is_featured": false,
+   "stock_status": "instock",
+   "regular_price": 669900,
+   "short_description": "Supercharged by M2 chip — the most advanced iPad Pro ever."
+  },
+  {
+   "sku": "PAN-RF420-INV",
+   "name": "Panasonic 2-Door Inverter Refrigerator 420L",
+   "slug": "panasonic-inverter-fridge-420l",
+   "type": "simple",
+   "brand": "panasonic",
+   "status": "active",
+   "category": "home-appliances",
+   "image_url": "https://placehold.co/600x600/0066cc/ffffff?text=Panasonic+Fridge",
+   "sale_price": 299900,
+   "is_featured": false,
+   "stock_status": "instock",
+   "regular_price": 329900,
+   "short_description": "Prime Fresh+ keeps meat fresh up to 7 days without freezing."
+  },
+  {
+   "sku": "SNY-WH1000XM5",
+   "name": "Sony WH-1000XM5 Wireless Headphones",
+   "slug": "sony-wh-1000xm5",
+   "type": "simple",
+   "brand": "sony",
+   "status": "active",
+   "category": "tv-audio",
+   "image_url": "https://placehold.co/600x600/000000/ffffff?text=Sony+WH-1000XM5",
+   "sale_price": 149900,
+   "is_featured": true,
+   "stock_status": "instock",
+   "regular_price": 169900,
+   "short_description": "Industry-leading noise cancelling headphones with HD sound."
+  },
+  {
+   "sku": "SAM-GB4P360-14",
+   "name": "Samsung Galaxy Book4 Pro 360 14\"",
+   "slug": "samsung-galaxy-book4-pro-360",
+   "type": "simple",
+   "brand": "samsung",
+   "status": "active",
+   "category": "computers-laptops",
+   "image_url": "https://placehold.co/600x600/1b1b2f/ffffff?text=Galaxy+Book4+Pro",
+   "sale_price": 649900,
+   "is_featured": true,
+   "stock_status": "instock",
+   "regular_price": 699900,
+   "short_description": "Thin and light 2-in-1 laptop with Dynamic AMOLED 2X display."
+  }
+ ],
+ "templates": [
+  {
+   "name": "Senheng Header",
+   "type": "header",
+   "content": {
+    "components": [
+     {
+      "id": "header-section-01",
+      "type": "section",
+      "styles": {
+       "desktop": {
+        "padding": "12px 0"
+       }
+      },
+      "version": 1,
+      "children": [
+       {
+        "id": "header-container-01",
+        "type": "container",
+        "styles": {
+         "desktop": []
+        },
+        "version": 1,
+        "children": [
+         {
+          "id": "header-cols-01",
+          "type": "columns",
+          "styles": {
+           "desktop": {
+            "alignItems": "center"
+           }
+          },
+          "version": 1,
+          "children": [
+           {
+            "id": "header-logo-01",
+            "type": "header-logo",
+            "styles": {
+             "desktop": []
+            },
+            "version": 1,
+            "settings": {
+             "link": "/",
+             "altText": "Senheng",
+             "imageUrl": "",
+             "logoText": "SENHENG",
+             "textColor": "#e60012"
+            }
+           },
+           {
+            "id": "header-search-01",
+            "type": "header-search",
+            "styles": {
+             "desktop": []
+            },
+            "version": 1,
+            "settings": {
+             "placeholder": "Search for products",
+             "showCategoryDropdown": "false"
+            }
+           },
+           {
+            "id": "header-tools-01",
+            "type": "columns",
+            "styles": {
+             "desktop": {
+              "alignItems": "center"
+             }
+            },
+            "version": 1,
+            "children": [
+             {
+              "id": "header-account-01",
+              "type": "header-account",
+              "styles": {
+               "desktop": []
+              },
+              "version": 1,
+              "settings": {
+               "label": "Account"
+              }
+             },
+             {
+              "id": "header-outlets-01",
+              "type": "header-icon-link",
+              "styles": {
+               "desktop": []
+              },
+              "version": 1,
+              "settings": {
+               "url": "/outlets",
+               "icon": "location",
+               "label": "Outlets"
+              }
+             },
+             {
+              "id": "header-help-01",
+              "type": "header-icon-link",
+              "styles": {
+               "desktop": []
+              },
+              "version": 1,
+              "settings": {
+               "url": "/help",
+               "icon": "help",
+               "label": "Help"
+              }
+             },
+             {
+              "id": "header-cart-01",
+              "type": "header-cart",
+              "styles": {
+               "desktop": []
+              },
+              "version": 1,
+              "settings": {
+               "showSubtotal": "true"
+              }
+             }
+            ],
+            "settings": {
+             "gap": "24px",
+             "template": "auto auto auto auto"
+            }
+           }
+          ],
+          "settings": {
+           "gap": "32px",
+           "template": "auto minmax(0,1fr) auto"
+          }
+         }
+        ],
+        "settings": {
+         "padding": "0 24px",
+         "maxWidth": "1280px"
+        }
+       }
+      ],
+      "settings": {
+       "minHeight": "72px",
+       "background": "#ffffff"
+      }
+     },
+     {
+      "id": "header-section-nav",
+      "type": "section",
+      "styles": {
+       "desktop": {
+        "padding": "0"
+       }
+      },
+      "version": 1,
+      "children": [
+       {
+        "id": "header-container-nav",
+        "type": "container",
+        "styles": {
+         "desktop": []
+        },
+        "version": 1,
+        "children": [
+         {
+          "id": "header-menu-01",
+          "type": "main-menu",
+          "styles": {
+           "desktop": []
+          },
+          "version": 1,
+          "settings": {
+           "items": [
+            {
+             "url": "/categories",
+             "label": "Browse Category",
+             "children": [
+              {
+               "url": "/product-category/mobiles-tablets",
+               "label": "Mobiles & Tablets"
+              },
+              {
+               "url": "/product-category/computers-laptops",
+               "label": "Computers & Laptops"
+              },
+              {
+               "url": "/product-category/home-appliances",
+               "label": "Home Appliances"
+              },
+              {
+               "url": "/product-category/tv-audio",
+               "label": "TV & Audio"
+              }
+             ]
+            },
+            {
+             "url": "/brands",
+             "label": "Brand",
+             "children": []
+            },
+            {
+             "url": "/promotions",
+             "label": "Promotion",
+             "children": [
+              {
+               "url": "/promotions/untung-gila",
+               "label": "Untung Gila Deals"
+              },
+              {
+               "url": "/promotions/clearance",
+               "label": "Clearance"
+              }
+             ]
+            },
+            {
+             "url": "/services",
+             "label": "Services",
+             "children": [
+              {
+               "url": "/services/installation",
+               "label": "Installation"
+              },
+              {
+               "url": "/services/trade-in",
+               "label": "Trade-In"
+              },
+              {
+               "url": "/services/warranty",
+               "label": "Extended Warranty"
+              }
+             ]
+            },
+            {
+             "url": "/outlets",
+             "label": "Outlet",
+             "children": []
+            },
+            {
+             "url": "/plusone",
+             "label": "PlusOne Membership",
+             "children": [
+              {
+               "url": "/plusone/join",
+               "label": "Join PlusOne"
+              },
+              {
+               "url": "/plusone/rewards",
+               "label": "Member Rewards"
+              }
+             ]
+            },
+            {
+             "url": "/corporate",
+             "label": "Corporate",
+             "children": []
+            },
+            {
+             "url": "/app",
+             "label": "Senheng App",
+             "children": [
+              {
+               "url": "/app/ios",
+               "label": "Download for iOS"
+              },
+              {
+               "url": "/app/android",
+               "label": "Download for Android"
+              }
+             ]
+            }
+           ]
+          }
+         }
+        ],
+        "settings": {
+         "padding": "0 24px",
+         "maxWidth": "1280px"
+        }
+       }
+      ],
+      "settings": {
+       "minHeight": "46px",
+       "background": "#e60012"
+      }
+     }
+    ],
+    "schemaVersion": 1
+   }
+  },
+  {
+   "name": "Senheng Footer",
+   "type": "footer",
+   "content": {
+    "components": [
+     {
+      "id": "footer-section-01",
+      "type": "section",
+      "styles": {
+       "desktop": {
+        "padding": "48px 0"
+       }
+      },
+      "version": 1,
+      "children": [
+       {
+        "id": "footer-container-01",
+        "type": "container",
+        "styles": {
+         "desktop": []
+        },
+        "version": 1,
+        "children": [
+         {
+          "id": "footer-cols-01",
+          "type": "columns",
+          "styles": {
+           "desktop": []
+          },
+          "version": 1,
+          "children": [
+           {
+            "id": "footer-col-customer",
+            "type": "footer-column",
+            "styles": {
+             "desktop": []
+            },
+            "version": 1,
+            "settings": {
+             "links": [
+              {
+               "url": "/account",
+               "label": "My Account"
+              },
+              {
+               "url": "/orders",
+               "label": "Order Tracking"
+              },
+              {
+               "url": "/returns",
+               "label": "Returns Policy"
+              },
+              {
+               "url": "/faq",
+               "label": "FAQ"
+              },
+              {
+               "url": "/contact",
+               "label": "Contact Us"
+              }
+             ],
+             "heading": "Customer Care"
+            }
+           },
+           {
+            "id": "footer-col-about",
+            "type": "footer-column",
+            "styles": {
+             "desktop": []
+            },
+            "version": 1,
+            "settings": {
+             "links": [
+              {
+               "url": "/about",
+               "label": "About Us"
+              },
+              {
+               "url": "/careers",
+               "label": "Careers"
+              },
+              {
+               "url": "/investors",
+               "label": "Investor Relations"
+              },
+              {
+               "url": "/stores",
+               "label": "Store Locator"
+              },
+              {
+               "url": "/news",
+               "label": "News & Media"
+              }
+             ],
+             "heading": "About Senheng"
+            }
+           },
+           {
+            "id": "footer-col-plusone",
+            "type": "footer-column",
+            "styles": {
+             "desktop": []
+            },
+            "version": 1,
+            "settings": {
+             "links": [
+              {
+               "url": "/plusone",
+               "label": "Join PlusOne"
+              },
+              {
+               "url": "/plusone/benefits",
+               "label": "Member Benefits"
+              },
+              {
+               "url": "/plusone/points",
+               "label": "Points & Rewards"
+              },
+              {
+               "url": "/plusone/tiers",
+               "label": "Tier Levels"
+              },
+              {
+               "url": "/plusone/partners",
+               "label": "Partner Merchants"
+              }
+             ],
+             "heading": "PlusOne Membership"
+            }
+           },
+           {
+            "id": "footer-col-quick",
+            "type": "footer-column",
+            "styles": {
+             "desktop": []
+            },
+            "version": 1,
+            "settings": {
+             "links": [
+              {
+               "url": "/promotions",
+               "label": "Promotions"
+              },
+              {
+               "url": "/new-arrivals",
+               "label": "New Arrivals"
+              },
+              {
+               "url": "/best-sellers",
+               "label": "Best Sellers"
+              },
+              {
+               "url": "/corporate",
+               "label": "Corporate Sales"
+              },
+              {
+               "url": "/privacy",
+               "label": "Privacy Policy"
+              }
+             ],
+             "heading": "Quick Links"
+            }
+           }
+          ],
+          "settings": {
+           "gap": "32px",
+           "columns": "4"
+          }
+         }
+        ],
+        "settings": {
+         "padding": "0 24px",
+         "maxWidth": "1280px"
+        }
+       }
+      ],
+      "settings": {
+       "minHeight": "280px",
+       "background": "#1a1a2e"
+      }
+     },
+     {
+      "id": "footer-section-02",
+      "type": "section",
+      "styles": {
+       "desktop": {
+        "padding": "32px 0"
+       }
+      },
+      "version": 1,
+      "children": [
+       {
+        "id": "footer-container-02",
+        "type": "container",
+        "styles": {
+         "desktop": []
+        },
+        "version": 1,
+        "children": [
+         {
+          "id": "footer-cols-02",
+          "type": "columns",
+          "styles": {
+           "desktop": {
+            "alignItems": "center"
+           }
+          },
+          "version": 1,
+          "children": [
+           {
+            "id": "footer-app-download-01",
+            "type": "app-download",
+            "styles": {
+             "desktop": []
+            },
+            "version": 1,
+            "settings": {
+             "iosUrl": "https://apps.apple.com/my/app/senheng",
+             "heading": "Download the Senheng App",
+             "androidUrl": "https://play.google.com/store/apps/senheng"
+            }
+           },
+           {
+            "id": "footer-payment-01",
+            "type": "payment-icons",
+            "styles": {
+             "desktop": []
+            },
+            "version": 1,
+            "settings": {
+             "methods": [
+              "visa",
+              "mastercard",
+              "fpx",
+              "grabpay",
+              "tng",
+              "maybank",
+              "cimb",
+              "installment"
+             ]
+            }
+           },
+           {
+            "id": "footer-social-01",
+            "type": "social-icons",
+            "styles": {
+             "desktop": []
+            },
+            "version": 1,
+            "settings": {
+             "links": [
+              {
+               "url": "https://facebook.com/senheng",
+               "platform": "facebook"
+              },
+              {
+               "url": "https://instagram.com/senheng",
+               "platform": "instagram"
+              },
+              {
+               "url": "https://youtube.com/senheng",
+               "platform": "youtube"
+              },
+              {
+               "url": "https://twitter.com/senheng",
+               "platform": "twitter"
+              }
+             ]
+            }
+           }
+          ],
+          "settings": {
+           "gap": "32px",
+           "columns": "3"
+          }
+         }
+        ],
+        "settings": {
+         "padding": "0 24px",
+         "maxWidth": "1280px"
+        }
+       }
+      ],
+      "settings": {
+       "minHeight": "100px",
+       "background": "#16213e"
+      }
+     },
+     {
+      "id": "footer-copyright-01",
+      "type": "copyright",
+      "styles": {
+       "desktop": {
+        "padding": "16px 0",
+        "background": "#0d1117"
+       }
+      },
+      "version": 1,
+      "settings": {
+       "text": "© 2026 Senheng Electric (KL) Sdn Bhd (Company No. 199001003056). All rights reserved. GST No.: 000855090016.",
+       "align": "center"
+      }
+     }
+    ],
+    "schemaVersion": 1
+   }
+  },
+  {
+   "name": "Senheng Product Page",
+   "type": "product",
+   "content": {
+    "components": [
+     {
+      "id": "product-section-breadcrumb",
+      "type": "section",
+      "styles": {
+       "desktop": {
+        "padding": "12px 0"
+       }
+      },
+      "version": 1,
+      "children": [
+       {
+        "id": "product-container-breadcrumb",
+        "type": "container",
+        "styles": {
+         "desktop": []
+        },
+        "version": 1,
+        "children": [
+         {
+          "id": "product-breadcrumb-text",
+          "type": "text",
+          "styles": {
+           "desktop": {
+            "color": "#6e6e73",
+            "fontSize": "13px"
+           }
+          },
+          "version": 1,
+          "settings": {
+           "tag": "p",
+           "content": "Home > Category > Product"
+          }
+         }
+        ],
+        "settings": {
+         "padding": "0 24px",
+         "maxWidth": "1280px"
+        }
+       }
+      ],
+      "settings": {
+       "minHeight": "48px",
+       "background": "#f5f5f7"
+      }
+     },
+     {
+      "id": "product-section-main",
+      "type": "section",
+      "styles": {
+       "desktop": {
+        "padding": "40px 0"
+       }
+      },
+      "version": 1,
+      "children": [
+       {
+        "id": "product-container-main",
+        "type": "container",
+        "styles": {
+         "desktop": []
+        },
+        "version": 1,
+        "children": [
+         {
+          "id": "product-cols-main",
+          "type": "columns",
+          "styles": {
+           "desktop": {
+            "alignItems": "flex-start"
+           }
+          },
+          "version": 1,
+          "children": [
+           {
+            "id": "product-gallery-01",
+            "type": "product-gallery",
+            "styles": {
+             "desktop": []
+            },
+            "version": 2,
+            "settings": {
+             "showZoom": true,
+             "zoomMode": "hover",
+             "aspectRatio": "square",
+             "promoBanner": {
+              "text": "6% S-COIN CASHBACK",
+              "bgColor": "#e11d48",
+              "enabled": true,
+              "imageUrl": "",
+              "position": "bottom-left",
+              "textColor": "#ffffff"
+             },
+             "thumbnailPosition": "left"
+            }
+           },
+           {
+            "id": "product-summary-01",
+            "type": "product-summary",
+            "styles": {
+             "desktop": []
+            },
+            "version": 2,
+            "settings": {
+             "scoin": {
+              "rate": 6,
+              "label": "S-Coin",
+              "enabled": true
+             },
+             "badges": [],
+             "buyNow": {
+              "label": "Buy Now",
+              "enabled": false
+             },
+             "tncUrl": "",
+             "showSku": true,
+             "buyNowUrl": "",
+             "shareEarn": {
+              "label": "Share & Earn",
+              "enabled": true,
+              "message": "Check out this product:",
+              "shareUrl": ""
+             },
+             "installment": {
+              "banks": [],
+              "enabled": true,
+              "infoUrl": "",
+              "provider": "",
+              "tenureMonths": 36,
+              "interestLabel": "0% Interest",
+              "minAmountMinor": 0
+             },
+             "showCompare": true,
+             "showWishlist": true,
+             "showShareEarn": true,
+             "addToCartLabel": "Add to Cart",
+             "ratingLinkTarget": "#reviews-heading"
+            }
+           }
+          ],
+          "settings": {
+           "gap": "48px",
+           "columns": "2"
+          }
+         }
+        ],
+        "settings": {
+         "padding": "0 24px",
+         "maxWidth": "1280px"
+        }
+       }
+      ],
+      "settings": {
+       "minHeight": "500px",
+       "background": "#ffffff"
+      }
+     },
+     {
+      "id": "product-section-benefits",
+      "type": "section",
+      "styles": {
+       "desktop": {
+        "padding": "0 0 40px"
+       }
+      },
+      "version": 1,
+      "children": [
+       {
+        "id": "product-container-benefits",
+        "type": "container",
+        "styles": {
+         "desktop": []
+        },
+        "version": 1,
+        "children": [
+         {
+          "id": "product-service-benefits-01",
+          "type": "service-benefits",
+          "styles": {
+           "desktop": []
+          },
+          "version": 1,
+          "settings": {
+           "cards": [
+            {
+             "icon": "%",
+             "title": "0% Interest",
+             "subtitle": "Up to 36 Months · Easy Payment Plan"
+            },
+            {
+             "icon": "🛡️",
+             "title": "Free EXTRA 1 Year Warranty",
+             "subtitle": "T&C Apply."
+            },
+            {
+             "icon": "🚚",
+             "title": "Nationwide Delivery & Pick in Store",
+             "subtitle": "Seamless Experience"
+            },
+            {
+             "icon": "💳",
+             "title": "Easy Payment Plan with AEON Credit Card",
+             "subtitle": "T&C Apply."
+            }
+           ],
+           "columns": 4
+          }
+         }
+        ],
+        "settings": {
+         "padding": "0 24px",
+         "maxWidth": "1280px"
+        }
+       }
+      ],
+      "settings": {
+       "minHeight": "100px",
+       "background": "#ffffff"
+      }
+     },
+     {
+      "id": "product-section-tabs",
+      "type": "section",
+      "styles": {
+       "desktop": {
+        "padding": "0 0 40px"
+       }
+      },
+      "version": 1,
+      "children": [
+       {
+        "id": "product-container-tabs",
+        "type": "container",
+        "styles": {
+         "desktop": []
+        },
+        "version": 1,
+        "children": [
+         {
+          "id": "product-tabs-info-01",
+          "type": "product-tabs-info",
+          "styles": {
+           "desktop": []
+          },
+          "version": 1,
+          "settings": []
+         }
+        ],
+        "settings": {
+         "padding": "0 24px",
+         "maxWidth": "1280px"
+        }
+       }
+      ],
+      "settings": {
+       "minHeight": "200px",
+       "background": "#ffffff"
+      }
+     },
+     {
+      "id": "product-section-related",
+      "type": "section",
+      "styles": {
+       "desktop": {
+        "padding": "40px 0"
+       }
+      },
+      "version": 1,
+      "children": [
+       {
+        "id": "product-container-related",
+        "type": "container",
+        "styles": {
+         "desktop": []
+        },
+        "version": 1,
+        "children": [
+         {
+          "id": "product-related-heading",
+          "type": "heading",
+          "styles": {
+           "desktop": {
+            "marginBottom": "24px"
+           }
+          },
+          "version": 1,
+          "settings": {
+           "text": "You May Also Like",
+           "level": "2"
+          }
+         },
+         {
+          "id": "product-related-01",
+          "type": "related-products",
+          "styles": {
+           "desktop": []
+          },
+          "version": 1,
+          "settings": {
+           "limit": "4",
+           "columns": "4"
+          }
+         }
+        ],
+        "settings": {
+         "padding": "0 24px",
+         "maxWidth": "1280px"
+        }
+       }
+      ],
+      "settings": {
+       "minHeight": "300px",
+       "background": "#f5f5f7"
+      }
+     }
+    ],
+    "schemaVersion": 1
+   }
+  }
+ ],
+ "pages": [
+  {
+   "slug": "home",
+   "title": "Home",
+   "status": "published",
+   "template": "home",
+   "meta_title": "Senheng — Malaysia's Leading Electronics Retailer",
+   "builder_content": {
+    "components": [
+     {
+      "id": "home-carousel-01",
+      "type": "banner-carousel",
+      "styles": {
+       "desktop": []
+      },
+      "version": 1,
+      "settings": {
+       "slides": [
+        {
+         "title": "Mega Sale — Up to 70% Off",
+         "imageUrl": "",
+         "subtitle": "Grab the best deals on the latest smartphones, laptops, TVs and more.",
+         "buttonUrl": "/promotions",
+         "buttonText": "Shop Now"
+        },
+        {
+         "title": "New Arrivals Are Here",
+         "imageUrl": "",
+         "subtitle": "Discover the newest tech — from Apple to Samsung to Panasonic.",
+         "buttonUrl": "/new-arrivals",
+         "buttonText": "Explore Now"
+        },
+        {
+         "title": "PlusOne Member Exclusive",
+         "imageUrl": "",
+         "subtitle": "Join PlusOne and earn points on every purchase. Members save more!",
+         "buttonUrl": "/plusone",
+         "buttonText": "Join Free"
+        }
+       ]
+      }
+     },
+     {
+      "id": "home-section-cats",
+      "type": "section",
+      "styles": {
+       "desktop": {
+        "padding": "32px 0"
+       }
+      },
+      "version": 1,
+      "children": [
+       {
+        "id": "home-container-cats",
+        "type": "container",
+        "styles": {
+         "desktop": []
+        },
+        "version": 1,
+        "children": [
+         {
+          "id": "home-cats-heading",
+          "type": "heading",
+          "styles": {
+           "desktop": {
+            "textAlign": "center",
+            "marginBottom": "20px"
+           }
+          },
+          "version": 1,
+          "settings": {
+           "text": "Shop by Category",
+           "level": "2"
+          }
+         },
+         {
+          "id": "home-product-categories-01",
+          "type": "product-categories",
+          "styles": {
+           "desktop": []
+          },
+          "version": 1,
+          "settings": {
+           "columns": "6",
+           "showCount": "true"
+          }
+         }
+        ],
+        "settings": {
+         "padding": "0 24px",
+         "maxWidth": "1280px"
+        }
+       }
+      ],
+      "settings": {
+       "minHeight": "160px",
+       "background": "#ffffff"
+      }
+     },
+     {
+      "id": "home-section-tabs",
+      "type": "section",
+      "styles": {
+       "desktop": {
+        "padding": "40px 0"
+       }
+      },
+      "version": 1,
+      "children": [
+       {
+        "id": "home-container-tabs",
+        "type": "container",
+        "styles": {
+         "desktop": []
+        },
+        "version": 1,
+        "children": [
+         {
+          "id": "home-product-tabs-01",
+          "type": "product-tabs",
+          "styles": {
+           "desktop": []
+          },
+          "version": 1,
+          "settings": {
+           "limit": "8",
+           "columns": "4"
+          }
+         }
+        ],
+        "settings": {
+         "padding": "0 24px",
+         "maxWidth": "1280px"
+        }
+       }
+      ],
+      "settings": {
+       "minHeight": "400px",
+       "background": "#f5f5f7"
+      }
+     },
+     {
+      "id": "home-promo-banner-01",
+      "type": "promo-banner",
+      "styles": {
+       "desktop": []
+      },
+      "version": 1,
+      "settings": {
+       "title": "PlusOne Members Save Even More",
+       "imageUrl": "",
+       "subtitle": "Earn points on every ringgit spent. Redeem for discounts, gifts and more. Membership is free!",
+       "buttonUrl": "/plusone",
+       "buttonText": "Join PlusOne Free",
+       "textPosition": "left"
+      }
+     },
+     {
+      "id": "home-section-featured",
+      "type": "section",
+      "styles": {
+       "desktop": {
+        "padding": "40px 0"
+       }
+      },
+      "version": 1,
+      "children": [
+       {
+        "id": "home-container-featured",
+        "type": "container",
+        "styles": {
+         "desktop": []
+        },
+        "version": 1,
+        "children": [
+         {
+          "id": "home-featured-heading",
+          "type": "heading",
+          "styles": {
+           "desktop": {
+            "marginBottom": "24px"
+           }
+          },
+          "version": 1,
+          "settings": {
+           "text": "Featured Products",
+           "level": "2"
+          }
+         },
+         {
+          "id": "home-product-grid-01",
+          "type": "product-grid",
+          "styles": {
+           "desktop": []
+          },
+          "version": 1,
+          "settings": {
+           "limit": "8",
+           "source": "featured",
+           "columns": "4",
+           "categorySlug": ""
+          }
+         }
+        ],
+        "settings": {
+         "padding": "0 24px",
+         "maxWidth": "1280px"
+        }
+       }
+      ],
+      "settings": {
+       "minHeight": "400px",
+       "background": "#ffffff"
+      }
+     },
+     {
+      "id": "home-promo-banner-02",
+      "type": "promo-banner",
+      "styles": {
+       "desktop": []
+      },
+      "version": 1,
+      "settings": {
+       "title": "Senheng Raya Sale — Deals Up to 70% Off",
+       "imageUrl": "",
+       "subtitle": "Limited time offers on top brands. Shop before stocks run out!",
+       "buttonUrl": "/promotions",
+       "buttonText": "View All Deals",
+       "textPosition": "right"
+      }
+     },
+     {
+      "id": "home-section-brands",
+      "type": "section",
+      "styles": {
+       "desktop": {
+        "padding": "40px 0"
+       }
+      },
+      "version": 1,
+      "children": [
+       {
+        "id": "home-container-brands",
+        "type": "container",
+        "styles": {
+         "desktop": []
+        },
+        "version": 1,
+        "children": [
+         {
+          "id": "home-brands-heading",
+          "type": "heading",
+          "styles": {
+           "desktop": {
+            "textAlign": "center",
+            "marginBottom": "24px"
+           }
+          },
+          "version": 1,
+          "settings": {
+           "text": "Shop by Brand",
+           "level": "2"
+          }
+         },
+         {
+          "id": "home-brand-showcase-01",
+          "type": "brand-showcase",
+          "styles": {
+           "desktop": []
+          },
+          "version": 1,
+          "settings": {
+           "columns": "6"
+          }
+         }
+        ],
+        "settings": {
+         "padding": "0 24px",
+         "maxWidth": "1280px"
+        }
+       }
+      ],
+      "settings": {
+       "minHeight": "160px",
+       "background": "#f5f5f7"
+      }
+     }
+    ],
+    "schemaVersion": 1
+   },
+   "meta_description": "Shop the latest smartphones, laptops, TVs, home appliances and more at Senheng. Best prices, genuine products, islandwide delivery."
+  }
+ ]
+}

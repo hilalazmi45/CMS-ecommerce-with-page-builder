@@ -3,30 +3,23 @@ package middleware
 import (
 	"crypto/subtle"
 	"net/http"
-	"time"
 
 	contractshttp "github.com/goravel/framework/contracts/http"
 	"github.com/goravel/framework/facades"
 
+	"visual-commerce/app/http/auth"
+	"visual-commerce/app/http/session"
 	"visual-commerce/app/support"
 )
 
-const xsrfCookie = "XSRF-TOKEN"
-
 // Web applies Laravel's "web" rules after the session has started: CSRF check,
-// XSRF cookie, Inertia version check and no shared caching.
+// cookies, Inertia version check, who is signed in and no shared caching.
 type Web struct{}
 
 func (Web) Signature() string { return "web" }
 
 func (Web) Handle(ctx contractshttp.Context) {
 	request, response := ctx.Request(), ctx.Response()
-
-	// The framework continues without a session when its driver fails.
-	if !request.HasSession() {
-		request.Abort(http.StatusServiceUnavailable)
-		return
-	}
 
 	response.Header("Cache-Control", "no-cache, private")
 	response.Header("Vary", "X-Inertia")
@@ -36,19 +29,18 @@ func (Web) Handle(ctx contractshttp.Context) {
 		return
 	}
 
-	config := facades.Config()
-	response.Cookie(contractshttp.Cookie{
-		Name:    xsrfCookie,
-		Value:   request.Session().Token(),
-		Expires: time.Now().Add(time.Duration(config.GetInt("session.lifetime")) * time.Minute),
-		Path:    config.GetString("session.path"), Domain: config.GetString("session.domain"),
-		Secure: config.GetBool("session.secure"), SameSite: config.GetString("session.same_site"),
-	})
+	session.SendCookies(ctx)
 
 	if staleAssets(request) {
 		request.Session().Reflash()
 		response.Header("X-Inertia-Location", support.AppURL()+request.Origin().URL.RequestURI())
 		request.Abort(http.StatusConflict)
+		return
+	}
+
+	if err := auth.Identify(ctx); err != nil {
+		facades.Log().WithContext(ctx).Error(err)
+		request.Abort(http.StatusServiceUnavailable)
 		return
 	}
 

@@ -6,9 +6,12 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"strings"
 	"time"
 
 	"github.com/goravel/framework/facades"
+
+	"visual-commerce/app/support"
 )
 
 // Server replaces the framework's runner, which sets no timeouts and trusts
@@ -20,14 +23,14 @@ func (s *Server) ShouldRun() bool   { return true }
 
 func (s *Server) Run() error {
 	config := facades.Config()
-	proxies, err := parseProxies(config.GetString("http.trusted_proxies"))
+	handler, err := Handler()
 	if err != nil {
 		return err
 	}
 
 	s.server = &http.Server{
 		Addr:              net.JoinHostPort(config.GetString("http.listen_host"), config.GetString("http.listen_port")),
-		Handler:           trustProxies(proxies, facades.Route()),
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       60 * time.Second,
 		WriteTimeout:      60 * time.Second,
@@ -51,6 +54,44 @@ func (s *Server) Shutdown() error {
 	defer cancel()
 
 	return s.server.Shutdown(ctx)
+}
+
+// Handler is the complete application, as every request reaches it.
+func Handler() (http.Handler, error) {
+	proxies, err := parseProxies(facades.Config().GetString("http.trusted_proxies"))
+	if err != nil {
+		return nil, err
+	}
+
+	return secure(headAsGet(trustProxies(proxies, facades.Route()))), nil
+}
+
+// secure adds the security headers to every response, static files and errors included.
+func secure(next http.Handler) http.Handler {
+	onlyHTTPS := facades.Config().GetString("app.env") == "production" && strings.HasPrefix(support.AppURL(), "https://")
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		header := w.Header()
+		header.Set("X-Content-Type-Options", "nosniff")
+		header.Set("X-Frame-Options", "SAMEORIGIN")
+		header.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		header.Set("Content-Security-Policy", "base-uri 'self'; frame-ancestors 'self'; object-src 'none'")
+		if onlyHTTPS {
+			header.Set("Strict-Transport-Security", "max-age=31536000")
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// headAsGet answers HEAD on every page, as Laravel does. The server drops the body.
+func headAsGet(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodHead {
+			r = r.Clone(r.Context())
+			r.Method = http.MethodGet
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func trustProxies(proxies []netip.Prefix, next http.Handler) http.Handler {

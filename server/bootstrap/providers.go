@@ -8,6 +8,7 @@ import (
 	"github.com/goravel/framework/hash"
 	"github.com/goravel/framework/http"
 	"github.com/goravel/framework/log"
+	"github.com/goravel/framework/queue"
 	"github.com/goravel/framework/route"
 	"github.com/goravel/framework/session"
 	"github.com/goravel/framework/translation"
@@ -16,6 +17,7 @@ import (
 	"github.com/goravel/framework/vite"
 	"github.com/goravel/gin"
 	"github.com/goravel/mysql"
+	"github.com/goravel/sqlite"
 )
 
 func Providers() []foundation.ServiceProvider {
@@ -33,6 +35,8 @@ func Providers() []foundation.ServiceProvider {
 		&gin.ServiceProvider{},
 		&database.ServiceProvider{},
 		&mysql.ServiceProvider{},
+		&sqlite.ServiceProvider{},
+		&queue.ServiceProvider{},
 		&vite.ServiceProvider{},
 	}
 }

@@ -10,7 +10,9 @@ import (
 	"github.com/goravel/framework/support/path"
 	ginfacades "github.com/goravel/gin/facades"
 	mysqlfacades "github.com/goravel/mysql/facades"
+	sqlitefacades "github.com/goravel/sqlite/facades"
 
+	"visual-commerce/app/http/session"
 	"visual-commerce/app/support"
 )
 
@@ -21,7 +23,7 @@ func Boot() {
 	config.Add("app", map[string]any{
 		"name":            env("APP_NAME", "Laravel"),
 		"env":             env("APP_ENV", "production"),
-		"debug":           config.Env("APP_DEBUG", false),
+		"debug":           setting("APP_DEBUG", false),
 		"timezone":        "UTC",
 		"locale":          env("APP_LOCALE", "en"),
 		"fallback_locale": "en",
@@ -52,7 +54,7 @@ func Boot() {
 		"channels": map[string]any{
 			"stack": map[string]any{"driver": "stack", "channels": []string{"single"}},
 			"single": map[string]any{
-				"driver": "single", "path": path.Storage("logs/server.log"),
+				"driver": "single", "path": env("LOG_FILE", path.Storage("logs/server.log")),
 				"level": env("LOG_LEVEL", "debug"), "print": true,
 			},
 		},
@@ -60,12 +62,20 @@ func Boot() {
 
 	config.Add("hashing", map[string]any{
 		"driver": "bcrypt",
-		"bcrypt": map[string]any{"rounds": config.Env("BCRYPT_ROUNDS", 12)},
+		"bcrypt": map[string]any{"rounds": setting("BCRYPT_ROUNDS", 12)},
+	})
+
+	config.Add("auth", map[string]any{
+		// Minutes a password reset link works, and seconds before another is sent.
+		"reset_expire":   60,
+		"reset_throttle": 60,
+		// Minutes a "remember me" cookie lasts: 400 days, as in Laravel.
+		"remember_lifetime": 576000,
 	})
 
 	config.Add("cache", map[string]any{
 		"default": "memory",
-		"stores":  map[string]any{"memory": map[string]any{"driver": "memory"}},
+		"stores":  map[string]any{"memory": map[string]any{"driver": "custom", "via": support.NewMemoryCache}},
 		"prefix":  "visual_commerce_cache",
 	})
 
@@ -78,10 +88,15 @@ func Boot() {
 				"charset":  "utf8mb4",
 				"via":      func() (driver.Driver, error) { return mysqlfacades.Mysql("mysql") },
 			},
+			"sqlite": map[string]any{
+				"dsn":      sqliteDSN(),
+				"database": env("DB_DATABASE", "../database/database.sqlite"),
+				"via":      func() (driver.Driver, error) { return sqlitefacades.Sqlite("sqlite") },
+			},
 		},
 		"pool": map[string]any{
-			"max_idle_conns":    config.Env("DB_MAX_IDLE_CONNS", 25),
-			"max_open_conns":    config.Env("DB_MAX_OPEN_CONNS", 50),
+			"max_idle_conns":    setting("DB_MAX_IDLE_CONNS", 25),
+			"max_open_conns":    setting("DB_MAX_OPEN_CONNS", 50),
 			"conn_max_idletime": 300,
 			"conn_max_lifetime": 1800,
 		},
@@ -89,21 +104,39 @@ func Boot() {
 		"migrations":     map[string]any{"table": "migrations"},
 	})
 
+	config.Add("mail", map[string]any{
+		"mailer":   env("MAIL_MAILER", "log"),
+		"host":     env("MAIL_HOST", "127.0.0.1"),
+		"port":     setting("MAIL_PORT", 2525),
+		"username": env("MAIL_USERNAME", ""),
+		"password": env("MAIL_PASSWORD", ""),
+		"timeout":  20, // seconds, below http.request_timeout
+		"from": map[string]any{
+			"address": env("MAIL_FROM_ADDRESS", "hello@example.com"),
+			"name":    env("MAIL_FROM_NAME", env("APP_NAME", "Laravel")),
+		},
+	})
+
+	config.Add("queue", map[string]any{
+		"default":     "sync",
+		"connections": map[string]any{"sync": map[string]any{"driver": "sync"}},
+	})
+
 	config.Add("session", map[string]any{
-		"default": "database",
+		"default": env("SESSION_DRIVER", "database"),
 		"drivers": map[string]any{
 			"database": map[string]any{
 				"driver": "custom",
-				"via":    func() (contractssession.Driver, error) { return support.NewDatabaseSession(), nil },
+				"via":    func() (contractssession.Driver, error) { return session.Store{}, nil },
 			},
 		},
-		"lifetime":    config.Env("SESSION_LIFETIME", 120),
+		"lifetime":    setting("SESSION_LIFETIME", 120),
 		"gc_interval": 30,
 		"cookie":      env("SESSION_COOKIE", "visual-commerce-session"),
 		"path":        env("SESSION_PATH", "/"),
 		"domain":      env("SESSION_DOMAIN", ""),
-		"secure":      config.Env("SESSION_SECURE_COOKIE", config.GetString("app.env") == "production"),
-		"http_only":   config.Env("SESSION_HTTP_ONLY", true),
+		"secure":      setting("SESSION_SECURE_COOKIE", config.GetString("app.env") == "production"),
+		"http_only":   setting("SESSION_HTTP_ONLY", true),
 		"same_site":   env("SESSION_SAME_SITE", "lax"),
 	})
 
@@ -114,26 +147,37 @@ func Boot() {
 	})
 
 	config.Add("inertia", map[string]any{
-		"ssr":             config.Env("INERTIA_SSR_ENABLED", true),
+		"ssr":             setting("INERTIA_SSR_ENABLED", true),
 		"ssr_url":         env("INERTIA_SSR_URL", "http://127.0.0.1:13714") + "/render",
-		"ssr_timeout_ms":  config.Env("INERTIA_SSR_TIMEOUT_MS", 1500),
-		"ssr_concurrency": config.Env("INERTIA_SSR_CONCURRENCY", 32),
+		"ssr_timeout_ms":  setting("INERTIA_SSR_TIMEOUT_MS", 1500),
+		"ssr_concurrency": setting("INERTIA_SSR_CONCURRENCY", 32),
+	})
+
+	config.Add("seeder", map[string]any{
+		"admin_name":     env("SUPER_ADMIN_NAME", "Super Admin"),
+		"admin_email":    env("SUPER_ADMIN_EMAIL", ""),
+		"admin_password": env("SUPER_ADMIN_PASSWORD", ""),
 	})
 
 	config.Add("commerce", map[string]any{
 		"currency": env("COMMERCE_CURRENCY", "MYR"),
-		"addons":   map[string]any{"enabled": config.Env("COMMERCE_ADDONS_ENABLED", false)},
-		"buy_now":  map[string]any{"enabled": config.Env("COMMERCE_BUY_NOW_ENABLED", false)},
+		"addons":   map[string]any{"enabled": setting("COMMERCE_ADDONS_ENABLED", false)},
+		"buy_now":  map[string]any{"enabled": setting("COMMERCE_BUY_NOW_ENABLED", false)},
 	})
 }
 
-// env treats the literal "null" as unset, as Laravel does.
-func env(key, fallback string) string {
-	value, _ := facades.Config().Env(key, fallback).(string)
+// setting treats "null" and empty values as unset, as Laravel does.
+func setting(key string, fallback any) any {
+	value := facades.Config().Env(key, fallback)
 	if value == "null" || value == "" {
 		return fallback
 	}
 
+	return value
+}
+
+func env(key, fallback string) string {
+	value, _ := setting(key, fallback).(string)
 	return value
 }
 
@@ -152,4 +196,15 @@ func mysqlDSN() string {
 
 	return env("DB_USERNAME", "root") + ":" + env("DB_PASSWORD", "") + "@" + address + "/" +
 		env("DB_DATABASE", "laravel") + "?" + options.Encode()
+}
+
+// sqliteDSN enforces foreign keys, as Laravel does, and lets readers continue
+// while one connection writes.
+func sqliteDSN() string {
+	options := url.Values{
+		"_pragma": {"foreign_keys(1)", "busy_timeout(10000)", "journal_mode(wal)"},
+		"_txlock": {"immediate"},
+	}
+
+	return "file:" + env("DB_DATABASE", "../database/database.sqlite") + "?" + options.Encode()
 }

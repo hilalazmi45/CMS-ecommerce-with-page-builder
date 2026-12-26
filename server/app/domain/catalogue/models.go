@@ -204,6 +204,7 @@ type Review struct {
 	ID                 uint64
 	Ulid               string
 	ProductID          uint64
+	UserID             *uint64
 	AuthorName         string
 	Rating             int
 	Title              *string
@@ -211,6 +212,32 @@ type Review struct {
 	IsApproved         bool
 	IsVerifiedPurchase bool
 	CreatedAt          support.Time
+	UpdatedAt          support.Time
 }
 
 func (Review) TableName() string { return "product_reviews" }
+
+type Attribute struct {
+	ID        uint64
+	Ulid      string
+	Name      string
+	Slug      string
+	Type      string
+	IsGlobal  bool
+	SortOrder uint
+	CreatedAt support.Time
+	UpdatedAt support.Time
+}
+
+func (Attribute) TableName() string { return "product_attributes" }
+
+type AttributeValue struct {
+	ID          uint64
+	AttributeID uint64
+	Value       string
+	Slug        string
+	ColorHex    *string
+	SortOrder   uint
+}
+
+func (AttributeValue) TableName() string { return "product_attribute_values" }
