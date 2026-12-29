@@ -168,6 +168,16 @@ func TestSeededRolesCanDoTheirJob(t *testing.T) {
 	}
 }
 
+func TestSeedingRestoresADeletedRole(t *testing.T) {
+	fresh(t)
+	super := roleID(t, "super_administrator")
+	_, err := facades.Orm().Query().Where("id", super).Delete(&identity.Role{})
+	check(t, err)
+
+	check(t, seeders.Roles{}.Run())
+	equal(t, "restored role", roleID(t, "super_administrator"), super)
+}
+
 func TestFirstAdministrator(t *testing.T) {
 	fresh(t)
 	seed := func(email, password string) error {

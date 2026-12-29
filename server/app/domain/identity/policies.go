@@ -65,7 +65,11 @@ func (a *Actor) Can(ability Ability) bool {
 }
 
 func (a *Actor) CanUpdateRole(role *Role) bool { return a.canChangeRole(roleUpdate, role) }
-func (a *Actor) CanDeleteRole(role *Role) bool { return a.canChangeRole(roleDelete, role) }
+
+// CanDeleteRole never lets go of the Super Administrator role, whoever asks.
+func (a *Actor) CanDeleteRole(role *Role) bool {
+	return role.Slug != SuperAdministrator && a.canChangeRole(roleDelete, role)
+}
 
 func (a *Actor) canChangeRole(ability Ability, role *Role) bool {
 	if a.IsSuperAdmin() {

@@ -100,7 +100,7 @@ func DeleteUser(ctx contractshttp.Context) contractshttp.Response {
 		return inertia.Forbidden(ctx)
 	}
 	if err := identity.DeleteUser(ctx.Request().Origin().Context(), source(ctx), &target.User); err != nil {
-		return inertia.Fail(ctx, err)
+		return refuse(ctx, err)
 	}
 
 	return done(ctx, "/admin/users", "User deleted successfully.")

@@ -34,6 +34,9 @@ type RoleInput struct {
 // SaveRole creates the role when it is new. An actor cannot put a role above
 // themselves or give it a permission they do not hold.
 func SaveRole(ctx context.Context, actor *Actor, source activity.Source, role *Role, input RoleInput) error {
+	if role.Slug == SuperAdministrator && input.Slug != role.Slug {
+		return &FieldError{"slug", "The slug of this role cannot change."}
+	}
 	if !actor.IsSuperAdmin() {
 		if input.Level < actor.Level() {
 			return &FieldError{"level", "You cannot set a level above your own."}
@@ -192,8 +195,16 @@ func UpdateUser(ctx context.Context, actor *Actor, source activity.Source, targe
 		}
 		values["password"] = hash
 	}
+	staysSuperAdmin := active && slices.ContainsFunc(target.Roles, func(role Role) bool {
+		return role.Slug == SuperAdministrator && (input.KeepRoles || slices.Contains(input.RoleIDs, role.ID))
+	})
 
 	return facades.Orm().WithContext(ctx).Transaction(func(tx orm.Query) error {
+		if !staysSuperAdmin {
+			if err := refuseLastSuperAdmin(tx, user.ID, "role_ids"); err != nil {
+				return err
+			}
+		}
 		if _, err := tx.Model(&User{}).Where("id", user.ID).Update(values); err != nil {
 			return err
 		}
@@ -213,6 +224,9 @@ func UpdateUser(ctx context.Context, actor *Actor, source activity.Source, targe
 
 func DeleteUser(ctx context.Context, source activity.Source, user *User) error {
 	return facades.Orm().WithContext(ctx).Transaction(func(tx orm.Query) error {
+		if err := refuseLastSuperAdmin(tx, user.ID, "role_ids"); err != nil {
+			return err
+		}
 		if err := SyncRoles(tx, user.ID, nil); err != nil {
 			return err
 		}
@@ -225,6 +239,29 @@ func DeleteUser(ctx context.Context, source activity.Source, user *User) error {
 			Old: map[string]any{"name": user.Name, "email": user.Email},
 		})
 	})
+}
+
+// refuseLastSuperAdmin keeps one person who can open every admin page. Call it
+// first in the transaction: its lock makes two removals at once take turns.
+func refuseLastSuperAdmin(tx orm.Query, userID uint64, field string) error {
+	var role []Role
+	if err := tx.LockForUpdate().Where("slug", SuperAdministrator).Get(&role); err != nil {
+		return err
+	}
+
+	var active []uint64
+	err := tx.Raw("SELECT users.id FROM users "+
+		"INNER JOIN role_user ON role_user.user_id = users.id "+
+		"INNER JOIN roles ON roles.id = role_user.role_id AND roles.deleted_at IS NULL "+
+		"WHERE roles.slug = ? AND users.is_active = ? AND users.deleted_at IS NULL LIMIT 2", SuperAdministrator, true).Scan(&active)
+	if err != nil {
+		return err
+	}
+	if len(active) == 1 && active[0] == userID {
+		return &FieldError{field, "This is the only active Super Administrator. Give someone else the role first."}
+	}
+
+	return nil
 }
 
 func checkRoles(ctx context.Context, actor *Actor, added []uint64) error {

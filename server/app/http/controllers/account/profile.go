@@ -35,7 +35,7 @@ func DeleteProfile(ctx contractshttp.Context) contractshttp.Response {
 		return inertia.Refuse(ctx, err)
 	}
 	if err := identity.DeleteOwnAccount(ctx.Request().Origin().Context(), &auth.User(ctx).User); err != nil {
-		return inertia.Fail(ctx, err)
+		return inertia.Refuse(ctx, err)
 	}
 	if err := auth.Logout(ctx); err != nil {
 		return inertia.Fail(ctx, err)

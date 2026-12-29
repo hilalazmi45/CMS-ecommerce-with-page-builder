@@ -2,6 +2,14 @@
 
 Finished work, newest first. Open work is in `status.md`.
 
+## Phase 2: foundation in Go (merged 26 December 2026, [PR 4](https://github.com/hilalazmi45/CMS-ecommerce-with-page-builder/pull/4))
+
+- Config, models for all tables, a baseline migration and seeders. Go can start from an empty database.
+- Sign-in, registration, sign-out, password reset, email verification, remember me, profile. Sessions are stored in the `sessions` table and work on MySQL and SQLite.
+- Roles, permissions, the 10 policies, and the admin pages for the dashboard, users and roles.
+- Form rules with Laravel's messages, rate limits, security headers, the idempotency service, and emails (log or SMTP).
+- `tools/parity` and [the checklist](docs/go-port-checklist.md): 34 of 143 routes and 89 of 574 PHP tests are covered.
+
 ## Phase 1: one real page in Go (merged 26 December 2026, [PR 2](https://github.com/hilalazmi45/CMS-ecommerce-with-page-builder/pull/2))
 
 `/product/{slug}` (with SSR and `route()`) and `POST /cart/add` run in Go. Compared with PHP: 12 of 12 product pages return the same JSON, and 23 of 24 cart cases match, including the corrections from review. The one difference (`distinct`) moved to Phase 2.

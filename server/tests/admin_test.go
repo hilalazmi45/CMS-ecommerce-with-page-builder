@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"slices"
+	"sync"
 	"testing"
 
 	"github.com/goravel/framework/facades"
@@ -309,4 +310,75 @@ func TestSuperAdministratorMayDoAnything(t *testing.T) {
 	})).redirectsTo(t, "/admin/users")
 	newClient(t).signIn(other.Email, "set by the boss").redirectsTo(t, "/dashboard")
 	equal(t, "Super Administrators", count(t, "role_user", "role_id = ?", roleID(t, "super_administrator")), 2)
+}
+
+func TestTheLastSuperAdministratorStays(t *testing.T) {
+	fresh(t)
+	boss, second := newUser(t, "super_administrator"), newUser(t, "super_administrator")
+	active := func(user *identity.User, value bool) {
+		t.Helper()
+		_, err := facades.Orm().Query().Model(&identity.User{}).Where("id", user.ID).Update("is_active", value)
+		check(t, err)
+	}
+	// Whoever cannot sign in does not count.
+	active(second, false)
+
+	var role identity.Role
+	check(t, facades.Orm().Query().Where("slug", identity.SuperAdministrator).FirstOrFail(&role))
+	c := signedIn(t, boss)
+	account, rolePath := "/admin/users/"+boss.Ulid, "/admin/roles/"+role.Ulid
+	const only = "This is the only active Super Administrator. Give someone else the role first."
+
+	tests := []struct {
+		name, method, path string
+		form               map[string]any
+		field, message     string
+	}{
+		{"deleting the account", "DELETE", account, nil, "role_ids", only},
+		{"deactivating the account", "PUT", account, userForm(boss, map[string]any{"is_active": false}), "role_ids", only},
+		{"giving up the role", "PUT", account, userForm(boss, map[string]any{"role_ids": []uint64{}}), "role_ids", only},
+		{"deleting the profile", "DELETE", "/profile", map[string]any{"password": password}, "password", only},
+		{"renaming the slug", "PUT", rolePath, map[string]any{"name": "Boss", "slug": "boss", "level": 1}, "slug", "The slug of this role cannot change."},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			c.send(test.method, test.path, test.form).redirectsTo(t, "/previous")
+			equal(t, "message", c.errors()[test.field], test.message)
+			c.get("/admin").page(t)
+		})
+	}
+	t.Run("deleting the role", func(t *testing.T) {
+		c.send("DELETE", rolePath, nil).hasStatus(t, http.StatusForbidden)
+		c.get("/admin").page(t)
+	})
+
+	t.Run("other changes", func(t *testing.T) {
+		c.send("PUT", account, userForm(boss, map[string]any{"name": "Boss", "role_ids": []uint64{role.ID}})).redirectsTo(t, "/admin/users")
+		c.send("PUT", rolePath, map[string]any{"name": "Owner", "slug": role.Slug, "level": 1}).redirectsTo(t, "/admin/roles")
+		c.send("DELETE", "/admin/users/"+second.Ulid, nil).redirectsTo(t, "/admin/users")
+	})
+	t.Run("leaving after someone else has the role", func(t *testing.T) {
+		newUser(t, "super_administrator")
+		c.send("DELETE", account, nil).redirectsTo(t, "/admin/users")
+	})
+}
+
+func TestTwoSuperAdministratorsRemoveEachOther(t *testing.T) {
+	fresh(t)
+	super := roleID(t, "super_administrator")
+
+	for range 5 {
+		first, second := newUser(t, "super_administrator"), newUser(t, "super_administrator")
+		a, b := signedIn(t, first), signedIn(t, second)
+
+		var wait sync.WaitGroup
+		wait.Go(func() { a.send("DELETE", "/admin/users/"+second.Ulid, nil) })
+		wait.Go(func() { b.send("PUT", "/admin/users/"+first.Ulid, userForm(first, map[string]any{"is_active": false})) })
+		wait.Wait()
+
+		left := count(t, "users", "is_active = ? AND deleted_at IS NULL AND id IN (SELECT user_id FROM role_user WHERE role_id = ?)", true, super)
+		equal(t, "active Super Administrators", left, 1)
+		_, err := facades.Orm().Query().Exec("DELETE FROM role_user")
+		check(t, err)
+	}
 }
