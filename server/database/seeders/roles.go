@@ -126,6 +126,10 @@ func (Roles) Run() error {
 }
 
 func seedRole(tx orm.Query, role systemRole, ids map[string]uint64) error {
+	// A deleted role still occupies its slug.
+	if _, err := tx.WithTrashed().Where("slug", role.slug).Restore(&identity.Role{}); err != nil {
+		return err
+	}
 	err := upsert(tx, &identity.Role{}, true, "slug", role.slug, map[string]any{
 		"name": role.name, "level": role.level, "is_system_role": true, "is_custom_role": false,
 	})

@@ -10,7 +10,7 @@ Base branch: `main` (no staging or production branch). One feature branch and on
 |---|---|---|
 | 0 | Save the add-ons, Buy Now, pickup and product page work | Merged |
 | 1 | Prove Goravel on one real page, measure PHP vs Go | Merged. Numbers in `status-archive.md` |
-| 2 | Foundation: config, models, auth, roles, validation, parity tool | Done on `feature/go-phase-2`, waiting for merge |
+| 2 | Foundation: config, models, auth, roles, validation, parity tool | Merged. Details in `status-archive.md` |
 | 3 | Catalogue, media, CMS, page builder | |
 | 4 | Pricing, tax, stock, coupons, shipping, add-ons, cart | |
 | 5 | Checkout, orders, payments, refunds, emails | |
@@ -22,13 +22,9 @@ Base branch: `main` (no staging or production branch). One feature branch and on
 
 Pest 574 passed. Vitest 160 passed. tsc, ESLint, Pint and PHPStan clean. Go tests pass with `-race` on SQLite and MySQL. Parity: 76 steps, no unexpected difference.
 
-## Phase 2: done
+## Waiting for merge
 
-- Config, models for all tables, a baseline migration and seeders. Go can start from an empty database.
-- Sign-in, registration, sign-out, password reset, email verification, remember me, profile. Sessions are stored in the `sessions` table and work on MySQL and SQLite.
-- Roles, permissions, the 10 policies, and the admin pages for the dashboard, users and roles.
-- Form rules with Laravel's messages, rate limits, security headers, the idempotency service, and emails (log or SMTP).
-- `tools/parity` and [the checklist](docs/go-port-checklist.md): 34 of 143 routes and 89 of 574 PHP tests are covered.
+- `fix/keep-super-administrator`: the site always keeps one active Super Administrator (Go only). The last one cannot be deleted, deactivated or lose the role, and the role itself cannot be deleted. Seeding restores a deleted system role.
 
 ## Next: Phase 3
 
@@ -67,6 +63,7 @@ Carried forward:
 - Selling a bundle add-on does not reduce the linked product's stock. The admin form cannot link products yet.
 - A "free shipping" method with a cost shows "Free", but the cost is charged and included in the total.
 - On mobile, the checkout page is wider than the screen (448 px on a 375 px screen), because the form grid in `Checkout.tsx` has no `grid-cols-1`.
+- On the profile page, the grey layer covers the dialog that deletes an account, so its buttons cannot be clicked.
 
 ## Key paths
 

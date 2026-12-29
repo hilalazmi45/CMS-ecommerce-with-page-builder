@@ -88,8 +88,14 @@ func VerifyEmail(ctx context.Context, user *User) error {
 }
 
 func DeleteOwnAccount(ctx context.Context, user *User) error {
-	_, err := query(ctx).Where("id", user.ID).Delete(&User{})
-	return err
+	return facades.Orm().WithContext(ctx).Transaction(func(tx orm.Query) error {
+		if err := refuseLastSuperAdmin(tx, user.ID, "password"); err != nil {
+			return err
+		}
+		_, err := tx.Where("id", user.ID).Delete(&User{})
+
+		return err
+	})
 }
 
 // RememberToken returns the token behind "remember me", creating it when needed.
