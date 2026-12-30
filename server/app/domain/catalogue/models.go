@@ -153,6 +153,11 @@ func (p *Product) IsOnSale() bool {
 	return p.SalePrice != nil
 }
 
+// HasPrice is false for a product whose price nobody has filled in.
+func (p *Product) HasPrice(v *Variation) bool {
+	return v != nil || p.RegularPrice != nil || p.SalePrice != nil
+}
+
 // UnitPrice is the price in sen charged for the product or its variation.
 func (p *Product) UnitPrice(v *Variation) int64 {
 	if v != nil {

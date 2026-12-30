@@ -111,6 +111,37 @@ func TestBrandAndCategoryPages(t *testing.T) {
 	}
 }
 
+func TestUnpublishedItemsAreHidden(t *testing.T) {
+	fresh(t)
+	product, category, brand := newProduct(t, 1), newCategory(t, "phones", nil), newBrand(t, "acme", nil)
+	visitors := []*client{newClient(t), signedIn(t, newUser(t, "administrator"))}
+	opens := func(path string, status int) {
+		t.Helper()
+		for _, visitor := range visitors {
+			visitor.get(path).hasStatus(t, status)
+		}
+	}
+
+	for _, item := range []struct {
+		path, table, column string
+		id                  uint64
+		shown               any
+		hidden              []any
+	}{
+		{"/product/" + product.Slug, "products", "status", product.ID, "active", []any{"draft", "archived"}},
+		{"/product-category/phones", "product_categories", "is_active", category.ID, true, []any{false}},
+		{"/brand/acme", "product_brands", "is_active", brand.ID, true, []any{false}},
+	} {
+		opens(item.path, http.StatusOK)
+		for _, value := range item.hidden {
+			change(t, item.table, item.id, map[string]any{item.column: value})
+			opens(item.path, http.StatusNotFound)
+		}
+		change(t, item.table, item.id, map[string]any{item.column: item.shown})
+		opens(item.path, http.StatusOK)
+	}
+}
+
 func TestCmsPages(t *testing.T) {
 	fresh(t)
 	visitor := newClient(t)

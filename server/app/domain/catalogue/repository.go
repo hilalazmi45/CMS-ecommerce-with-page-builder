@@ -16,7 +16,7 @@ func query(ctx context.Context) orm.Query {
 
 func imagesInOrder(q orm.Query) orm.Query { return q.OrderBy("sort_order") }
 
-// FindBySlug loads a product with every relation its page needs.
+// FindBySlug loads a product on sale with every relation its page needs.
 func FindBySlug(ctx context.Context, slug string) (*Product, error) {
 	var product Product
 	err := query(ctx).
@@ -28,6 +28,7 @@ func FindBySlug(ctx context.Context, slug string) (*Product, error) {
 		With("Variations.Image").
 		With("OgImage").
 		Where("slug", slug).
+		Where("status", "active").
 		FirstOrFail(&product)
 
 	return &product, support.Found(err)
@@ -136,14 +137,14 @@ const inCategory = "id IN (SELECT product_id FROM product_category_product WHERE
 
 func FindBrandBySlug(ctx context.Context, slug string) (*Brand, error) {
 	var brand Brand
-	err := query(ctx).With("Logo").Where("slug", slug).FirstOrFail(&brand)
+	err := query(ctx).With("Logo").Where("slug", slug).Where("is_active", true).FirstOrFail(&brand)
 
 	return &brand, support.Found(err)
 }
 
 func FindCategoryBySlug(ctx context.Context, slug string) (*Category, error) {
 	var category Category
-	err := query(ctx).With("Image").Where("slug", slug).FirstOrFail(&category)
+	err := query(ctx).With("Image").Where("slug", slug).Where("is_active", true).FirstOrFail(&category)
 
 	return &category, support.Found(err)
 }

@@ -87,10 +87,10 @@ func reload(t *testing.T, user *identity.User) *identity.User {
 
 func newProduct(t *testing.T, stock int64) *catalogue.Product {
 	t.Helper()
-	number := made.Add(1)
+	number, price := made.Add(1), int64(1000)
 	product := &catalogue.Product{
 		Ulid: support.NewULID(), Name: fmt.Sprintf("Product %03d", number), Slug: fmt.Sprintf("product-%03d", number),
-		Type: "simple", Status: "active", ManageStock: true, StockQuantity: &stock, Backorders: "no",
+		Type: "simple", Status: "active", RegularPrice: &price, ManageStock: true, StockQuantity: &stock, Backorders: "no",
 	}
 	check(t, facades.Orm().Query().Omit("Images", "Variations", "Brand", "Categories").Create(product))
 
