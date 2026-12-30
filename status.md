@@ -35,6 +35,10 @@ Carried forward:
 - A cart with a coupon returns an error until Phase 4.
 - Existing PHP sessions and remember-me cookies are not read by Go, so everyone signs in again at cutover.
 
+## Fix in review
+
+- `fix/product-form-categories`: saving a product in the admin form no longer removes its categories, and a refused SKU or slug shows its message. React only, so PHP and Go both get it. Screenshots: `docs/proof/product-form-categories/`
+
 ## Run it
 
 `server/.env` from `server/.env.example`, then `npm run build`, `node bootstrap/ssr/ssr.js`, and `go run -C server .` (port 8127). Load test: `go run ./tools/loadtest -url <page> -c 50` inside `server/`.
