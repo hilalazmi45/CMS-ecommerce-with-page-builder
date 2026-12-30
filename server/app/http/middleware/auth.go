@@ -2,7 +2,6 @@ package middleware
 
 import (
 	"net/http"
-	"strings"
 
 	contractshttp "github.com/goravel/framework/contracts/http"
 
@@ -21,7 +20,7 @@ func (SignedIn) Handle(ctx contractshttp.Context) {
 		return
 	}
 
-	if expectsJSON(ctx.Request()) {
+	if inertia.ExpectsJSON(ctx.Request()) {
 		_ = ctx.Response().Json(http.StatusUnauthorized, map[string]string{"message": "Unauthenticated."}).Abort()
 		return
 	}
@@ -55,13 +54,4 @@ func (Staff) Handle(ctx contractshttp.Context) {
 	}
 
 	ctx.Request().Next()
-}
-
-func expectsJSON(request contractshttp.ContextRequest) bool {
-	accept, _, _ := strings.Cut(request.Header("Accept"), ",")
-	accept = strings.TrimSpace(accept)
-	anyType := accept == "" || accept == "*/*" || accept == "*"
-
-	return strings.Contains(accept, "/json") || strings.Contains(accept, "+json") ||
-		(request.Header("X-Requested-With") == "XMLHttpRequest" && anyType)
 }

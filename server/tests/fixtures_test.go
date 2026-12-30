@@ -1,14 +1,18 @@
 package tests
 
 import (
+	"encoding/json"
 	"fmt"
+	"reflect"
 	"sync/atomic"
 	"testing"
 
 	"github.com/goravel/framework/facades"
 
 	"visual-commerce/app/domain/catalogue"
+	"visual-commerce/app/domain/cms"
 	"visual-commerce/app/domain/identity"
+	"visual-commerce/app/domain/pagebuilder"
 	"visual-commerce/app/support"
 )
 
@@ -83,12 +87,71 @@ func reload(t *testing.T, user *identity.User) *identity.User {
 
 func newProduct(t *testing.T, stock int64) *catalogue.Product {
 	t.Helper()
-	number := made.Add(1)
+	number, price := made.Add(1), int64(1000)
 	product := &catalogue.Product{
 		Ulid: support.NewULID(), Name: fmt.Sprintf("Product %03d", number), Slug: fmt.Sprintf("product-%03d", number),
-		Type: "simple", Status: "active", ManageStock: true, StockQuantity: &stock, Backorders: "no",
+		Type: "simple", Status: "active", RegularPrice: &price, ManageStock: true, StockQuantity: &stock, Backorders: "no",
 	}
 	check(t, facades.Orm().Query().Omit("Images", "Variations", "Brand", "Categories").Create(product))
 
 	return product
+}
+
+// content is a page with one text.
+func content(text string) support.JSON {
+	encoded, _ := json.Marshal(text)
+	return support.JSON(`{"schemaVersion":1,"components":[{"id":"one","type":"text","version":1,"settings":{"text":` + string(encoded) +
+		`},"styles":{"desktop":{"color":"red"},"tablet":[],"mobile":[]}}]}`)
+}
+
+func newCategory(t *testing.T, slug string, own support.JSON) *catalogue.Category {
+	t.Helper()
+	category := &catalogue.Category{Ulid: support.NewULID(), Name: slug, Slug: slug, IsActive: true, BuilderContent: own}
+	check(t, facades.Orm().Query().Omit("Image", "Parent").Create(category))
+
+	return category
+}
+
+func newBrand(t *testing.T, slug string, own support.JSON) *catalogue.Brand {
+	t.Helper()
+	brand := &catalogue.Brand{Ulid: support.NewULID(), Name: slug, Slug: slug, IsActive: true, BuilderContent: own}
+	check(t, facades.Orm().Query().Omit("Logo").Create(brand))
+
+	return brand
+}
+
+func newCmsPage(t *testing.T, slug, status string, own support.JSON) *cms.Page {
+	t.Helper()
+	page := &cms.Page{Ulid: support.NewULID(), Title: slug, Slug: slug, Status: status, Template: "default", BuilderContent: own}
+	check(t, facades.Orm().Query().Omit("Creator").Create(page))
+
+	return page
+}
+
+func newTheme(t *testing.T, kind string, own support.JSON, conditions string) *pagebuilder.Template {
+	t.Helper()
+	template := &pagebuilder.Template{
+		Ulid: support.NewULID(), Name: kind + " " + conditions, Type: kind, Content: own, Conditions: support.JSON(conditions), IsActive: true,
+	}
+	check(t, facades.Orm().Query().Create(template))
+
+	return template
+}
+
+func addToCategory(t *testing.T, product *catalogue.Product, category *catalogue.Category) {
+	t.Helper()
+	check(t, support.SyncLinks(
+		facades.Orm().Query(), "product_category_product", "product_id", product.ID, "product_category_id", []uint64{category.ID},
+	))
+}
+
+// sameJSON ignores spaces and the order of names, which MySQL changes.
+func sameJSON(t *testing.T, what string, got []byte, want string) {
+	t.Helper()
+	var a, b any
+	check(t, json.Unmarshal(got, &a))
+	check(t, json.Unmarshal([]byte(want), &b))
+	if !reflect.DeepEqual(a, b) {
+		t.Fatalf("%s = %s; want %s", what, got, want)
+	}
 }

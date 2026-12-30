@@ -17,41 +17,41 @@ import (
 )
 
 type Option struct {
-	ID                 uint64
-	Ulid               string
-	AddonGroupID       uint64
-	Label              string
-	Sku                *string
-	PriceDelta         int64
-	LinkedProductID    *uint64
-	IsDefault          bool
-	ManageAvailability bool
-	IsAvailable        bool
-	SortOrder          uint
-	IsActive           bool
-	CreatedAt          support.Time
-	UpdatedAt          support.Time
-	DeletedAt          gorm.DeletedAt
+	ID                 uint64         `json:"id"`
+	Ulid               string         `json:"ulid"`
+	AddonGroupID       uint64         `json:"addon_group_id"`
+	Label              string         `json:"label"`
+	Sku                *string        `json:"sku"`
+	PriceDelta         int64          `json:"price_delta"`
+	LinkedProductID    *uint64        `json:"linked_product_id"`
+	IsDefault          bool           `json:"is_default"`
+	ManageAvailability bool           `json:"manage_availability"`
+	IsAvailable        bool           `json:"is_available"`
+	SortOrder          uint           `json:"sort_order"`
+	IsActive           bool           `json:"is_active"`
+	CreatedAt          support.Time   `json:"created_at"`
+	UpdatedAt          support.Time   `json:"updated_at"`
+	DeletedAt          gorm.DeletedAt `json:"deleted_at"`
 }
 
 func (Option) TableName() string { return "product_addon_options" }
 
 type Group struct {
-	ID            uint64
-	Ulid          string
-	ProductID     uint64
-	Name          string
-	Type          string
-	SelectionMode string
-	IsRequired    bool
-	MinSelections *int
-	MaxSelections *int
-	SortOrder     uint
-	IsActive      bool
-	CreatedAt     support.Time
-	UpdatedAt     support.Time
-	DeletedAt     gorm.DeletedAt
-	Options       []Option `gorm:"foreignKey:AddonGroupID"`
+	ID            uint64         `json:"id"`
+	Ulid          string         `json:"ulid"`
+	ProductID     uint64         `json:"product_id"`
+	Name          string         `json:"name"`
+	Type          string         `json:"type"`
+	SelectionMode string         `json:"selection_mode"`
+	IsRequired    bool           `json:"is_required"`
+	MinSelections *int           `json:"min_selections"`
+	MaxSelections *int           `json:"max_selections"`
+	SortOrder     uint           `json:"sort_order"`
+	IsActive      bool           `json:"is_active"`
+	CreatedAt     support.Time   `json:"created_at"`
+	UpdatedAt     support.Time   `json:"updated_at"`
+	DeletedAt     gorm.DeletedAt `json:"deleted_at"`
+	Options       []Option       `gorm:"foreignKey:AddonGroupID" json:"options"`
 }
 
 func (Group) TableName() string { return "product_addon_groups" }

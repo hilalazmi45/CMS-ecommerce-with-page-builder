@@ -5,13 +5,13 @@ Every PHP route and test, and what replaces it in Go. Tick a line only when the 
 | Phase | Routes | Tests |
 |---|---|---|
 | 2. Foundation | 32 of 32 | 66 of 67 |
-| 3. Catalogue, media, CMS, page builder | 1 of 41 | 3 of 105 |
-| 4. Pricing, tax, stock, coupons, shipping, add-ons, cart | 1 of 30 | 18 of 180 |
+| 3. Catalogue, media, CMS, page builder | 40 of 40 | 105 of 105 |
+| 4. Pricing, tax, stock, coupons, shipping, add-ons, cart | 1 of 30 | 27 of 180 |
 | 5. Checkout, orders, payments, refunds, emails | 0 of 13 | 0 of 134 |
 | 6. Users, settings, account, reviews, search, sitemap | 0 of 26 | 1 of 70 |
 | 7. High traffic | 0 of 0 | 0 of 12 |
 | 8. Packaging and cutover | 0 of 1 | 0 of 0 |
-| Total | 34 of 143 | 89 of 574 |
+| Total | 73 of 142 | 200 of 574 |
 
 With each ported route, add its request to `server/tools/parity/steps.json`.
 
@@ -58,47 +58,46 @@ With each ported route, add its request to `server/tools/parity/steps.json`.
 
 | | Method | URL | Name | PHP controller | Notes |
 |---|---|---|---|---|---|
-|  | GET | `/` | `storefront.home` | Storefront/HomeController@index |  |
-|  | GET | `/admin/builder/templates` | `admin.builder.templates.index` | Admin/BuilderTemplateController@index |  |
-|  | POST | `/admin/builder/templates` | `admin.builder.templates.store` | Admin/BuilderTemplateController@store |  |
-|  | DELETE | `/admin/builder/templates/{template}` | `admin.builder.templates.destroy` | Admin/BuilderTemplateController@destroy |  |
-|  | GET | `/admin/builder/{type}/{ulid}/edit` | `admin.builder.edit` | Admin/BuilderController@edit |  |
-|  | POST | `/admin/builder/{type}/{ulid}/restore` | `admin.builder.restore` | Admin/BuilderController@restore |  |
-|  | GET | `/admin/builder/{type}/{ulid}/revisions` | `admin.builder.revisions` | Admin/BuilderController@revisions |  |
-|  | POST | `/admin/builder/{type}/{ulid}/save` | `admin.builder.save` | Admin/BuilderController@save |  |
-|  | GET | `/admin/cms-pages` | `admin.cms-pages.index` | Admin/CmsPageController@index |  |
-|  | POST | `/admin/cms-pages` | `admin.cms-pages.store` | Admin/CmsPageController@store |  |
-|  | GET | `/admin/cms-pages/create` | `admin.cms-pages.create` | Admin/CmsPageController@create |  |
-|  | PUT, PATCH | `/admin/cms-pages/{cmsPage}` | `admin.cms-pages.update` | Admin/CmsPageController@update |  |
-|  | DELETE | `/admin/cms-pages/{cmsPage}` | `admin.cms-pages.destroy` | Admin/CmsPageController@destroy |  |
-|  | GET | `/admin/cms-pages/{cmsPage}/edit` | `admin.cms-pages.edit` | Admin/CmsPageController@edit |  |
-|  | POST | `/admin/cms-pages/{cmsPage}/content` | `admin.cms-pages.save-content` | Admin/CmsPageController@saveContent |  |
-|  | GET | `/admin/media` | `admin.media.index` | Admin/MediaController@index |  |
-|  | POST | `/admin/media` | `admin.media.store` | Admin/MediaController@store |  |
-|  | DELETE | `/admin/media/{media}` | `admin.media.destroy` | Admin/MediaController@destroy |  |
-|  | GET | `/admin/product-brands` | `admin.product-brands.index` | Admin/ProductBrandController@index |  |
-|  | POST | `/admin/product-brands` | `admin.product-brands.store` | Admin/ProductBrandController@store |  |
-|  | PUT, PATCH | `/admin/product-brands/{productBrand}` | `admin.product-brands.update` | Admin/ProductBrandController@update |  |
-|  | DELETE | `/admin/product-brands/{productBrand}` | `admin.product-brands.destroy` | Admin/ProductBrandController@destroy |  |
-|  | GET | `/admin/product-categories` | `admin.product-categories.index` | Admin/ProductCategoryController@index |  |
-|  | POST | `/admin/product-categories` | `admin.product-categories.store` | Admin/ProductCategoryController@store |  |
-|  | PUT, PATCH | `/admin/product-categories/{productCategory}` | `admin.product-categories.update` | Admin/ProductCategoryController@update |  |
-|  | DELETE | `/admin/product-categories/{productCategory}` | `admin.product-categories.destroy` | Admin/ProductCategoryController@destroy |  |
-|  | GET | `/admin/products` | `admin.products.index` | Admin/ProductController@index |  |
-|  | POST | `/admin/products` | `admin.products.store` | Admin/ProductController@store |  |
-|  | GET | `/admin/products/create` | `admin.products.create` | Admin/ProductController@create |  |
-|  | PUT, PATCH | `/admin/products/{product}` | `admin.products.update` | Admin/ProductController@update |  |
-|  | DELETE | `/admin/products/{product}` | `admin.products.destroy` | Admin/ProductController@destroy |  |
-|  | GET | `/admin/products/{product}/edit` | `admin.products.edit` | Admin/ProductController@edit |  |
-|  | GET | `/admin/theme-templates` | `admin.theme-templates.index` | Admin/ThemeTemplateController@index |  |
-|  | PATCH | `/admin/theme-templates/{themeTemplate}/conditions` | `admin.theme-templates.update-conditions` | Admin/ThemeTemplateController@updateConditions |  |
-|  | GET | `/brand/{brand}` | `storefront.brand` | Storefront/BrandController@show |  |
-|  | POST | `/forms/submit` | `storefront.forms.submit` | Storefront/FormSubmissionController@store |  |
-|  | GET | `/product-category/{category}` | `storefront.category` | Storefront/CategoryController@show |  |
+| ✅ | GET | `/` | `storefront.home` | Storefront/HomeController@index |  |
+| ✅ | GET | `/admin/builder/templates` | `admin.builder.templates.index` | Admin/BuilderTemplateController@index |  |
+| ✅ | POST | `/admin/builder/templates` | `admin.builder.templates.store` | Admin/BuilderTemplateController@store |  |
+| ✅ | DELETE | `/admin/builder/templates/{template}` | `admin.builder.templates.destroy` | Admin/BuilderTemplateController@destroy |  |
+| ✅ | GET | `/admin/builder/{type}/{ulid}/edit` | `admin.builder.edit` | Admin/BuilderController@edit |  |
+| ✅ | POST | `/admin/builder/{type}/{ulid}/restore` | `admin.builder.restore` | Admin/BuilderController@restore |  |
+| ✅ | GET | `/admin/builder/{type}/{ulid}/revisions` | `admin.builder.revisions` | Admin/BuilderController@revisions |  |
+| ✅ | POST | `/admin/builder/{type}/{ulid}/save` | `admin.builder.save` | Admin/BuilderController@save |  |
+| ✅ | GET | `/admin/cms-pages` | `admin.cms-pages.index` | Admin/CmsPageController@index |  |
+| ✅ | POST | `/admin/cms-pages` | `admin.cms-pages.store` | Admin/CmsPageController@store |  |
+| ✅ | GET | `/admin/cms-pages/create` | `admin.cms-pages.create` | Admin/CmsPageController@create |  |
+| ✅ | PUT, PATCH | `/admin/cms-pages/{cmsPage}` | `admin.cms-pages.update` | Admin/CmsPageController@update |  |
+| ✅ | DELETE | `/admin/cms-pages/{cmsPage}` | `admin.cms-pages.destroy` | Admin/CmsPageController@destroy |  |
+| ✅ | GET | `/admin/cms-pages/{cmsPage}/edit` | `admin.cms-pages.edit` | Admin/CmsPageController@edit |  |
+| ✅ | POST | `/admin/cms-pages/{cmsPage}/content` | `admin.cms-pages.save-content` | Admin/CmsPageController@saveContent |  |
+| ✅ | GET | `/admin/media` | `admin.media.index` | Admin/MediaController@index |  |
+| ✅ | POST | `/admin/media` | `admin.media.store` | Admin/MediaController@store |  |
+| ✅ | DELETE | `/admin/media/{media}` | `admin.media.destroy` | Admin/MediaController@destroy |  |
+| ✅ | GET | `/admin/product-brands` | `admin.product-brands.index` | Admin/ProductBrandController@index |  |
+| ✅ | POST | `/admin/product-brands` | `admin.product-brands.store` | Admin/ProductBrandController@store |  |
+| ✅ | PUT, PATCH | `/admin/product-brands/{productBrand}` | `admin.product-brands.update` | Admin/ProductBrandController@update |  |
+| ✅ | DELETE | `/admin/product-brands/{productBrand}` | `admin.product-brands.destroy` | Admin/ProductBrandController@destroy |  |
+| ✅ | GET | `/admin/product-categories` | `admin.product-categories.index` | Admin/ProductCategoryController@index |  |
+| ✅ | POST | `/admin/product-categories` | `admin.product-categories.store` | Admin/ProductCategoryController@store |  |
+| ✅ | PUT, PATCH | `/admin/product-categories/{productCategory}` | `admin.product-categories.update` | Admin/ProductCategoryController@update |  |
+| ✅ | DELETE | `/admin/product-categories/{productCategory}` | `admin.product-categories.destroy` | Admin/ProductCategoryController@destroy |  |
+| ✅ | GET | `/admin/products` | `admin.products.index` | Admin/ProductController@index |  |
+| ✅ | POST | `/admin/products` | `admin.products.store` | Admin/ProductController@store |  |
+| ✅ | GET | `/admin/products/create` | `admin.products.create` | Admin/ProductController@create |  |
+| ✅ | PUT, PATCH | `/admin/products/{product}` | `admin.products.update` | Admin/ProductController@update |  |
+| ✅ | DELETE | `/admin/products/{product}` | `admin.products.destroy` | Admin/ProductController@destroy |  |
+| ✅ | GET | `/admin/products/{product}/edit` | `admin.products.edit` | Admin/ProductController@edit |  |
+| ✅ | GET | `/admin/theme-templates` | `admin.theme-templates.index` | Admin/ThemeTemplateController@index |  |
+| ✅ | PATCH | `/admin/theme-templates/{themeTemplate}/conditions` | `admin.theme-templates.update-conditions` | Admin/ThemeTemplateController@updateConditions |  |
+| ✅ | GET | `/brand/{brand}` | `storefront.brand` | Storefront/BrandController@show |  |
+| ✅ | POST | `/forms/submit` | `storefront.forms.submit` | Storefront/FormSubmissionController@store |  |
+| ✅ | GET | `/product-category/{category}` | `storefront.category` | Storefront/CategoryController@show |  |
 | ✅ | GET | `/product/{product}` | `storefront.product` | Storefront/ProductController@show | Reviews form and page cache follow in phases 6 and 7 |
-|  | GET | `/storage/{path}` | `storage.local` | Closure | Public files are already served from `public/storage` |
-|  | PUT | `/storage/{path}` | `storage.local.upload` | Closure |  |
-|  | GET | `/{slug}` | `storefront.cms-page` | Storefront/CmsPageController@show |  |
+| ✅ | GET | `/storage/{path}` | `storage.local` | Closure | Serves the public files, which PHP leaves to the web server |
+| ✅ | GET | `/{slug}` | `storefront.cms-page` | Storefront/CmsPageController@show |  |
 
 ### Phase 4: Pricing, tax, stock, coupons, shipping, add-ons, cart
 
@@ -197,6 +196,7 @@ Nothing in the React code calls this.
 | | Method | URL | Name | PHP controller | Notes |
 |---|---|---|---|---|---|
 |  | GET | `/sanctum/csrf-cookie` | `sanctum.csrf-cookie` | Laravel/Sanctum/Http/Controllers/CsrfCookieController@show |  |
+|  | PUT | `/storage/{path}` | `storage.local.upload` | Closure |  |
 
 ## Tests
 
@@ -312,146 +312,146 @@ Nothing in the React code calls this.
 
 ### Phase 3: Catalogue, media, CMS, page builder
 
-**Unit/PageBuilder/PageSchemaValidatorTest.php** (0 of 11)
+**Unit/PageBuilder/PageSchemaValidatorTest.php** (11 of 11)
 
-- [ ] accepts a valid schema
-- [ ] accepts a component without children (leaf widget)
-- [ ] accepts styles serialized as an empty array (PHP empty object)
-- [ ] rejects a non-integer schemaVersion
-- [ ] rejects components that are not an array
-- [ ] rejects a component missing a valid id
-- [ ] rejects a component with a non-array settings field
-- [ ] rejects a component with a non-integer version
-- [ ] rejects nesting deeper than the maximum depth
-- [ ] rejects more components than the maximum count
-- [ ] rejects a non-array child collection
+- [x] accepts a valid schema → `TestCheckSchema`
+- [x] accepts a component without children (leaf widget) → `TestCheckSchema`
+- [x] accepts styles serialized as an empty array (PHP empty object) → `TestCheckSchema`
+- [x] rejects a non-integer schemaVersion → `TestCheckSchema`
+- [x] rejects components that are not an array → `TestCheckSchema`
+- [x] rejects a component missing a valid id → `TestCheckSchema`
+- [x] rejects a component with a non-array settings field → `TestCheckSchema`
+- [x] rejects a component with a non-integer version → `TestCheckSchema`
+- [x] rejects nesting deeper than the maximum depth → `TestCheckSchema`
+- [x] rejects more components than the maximum count → `TestCheckSchema`
+- [x] rejects a non-array child collection → `TestCheckSchema`
 
-**Feature/Admin/ProductVariationsTest.php** (0 of 13)
+**Feature/Admin/ProductVariationsTest.php** (13 of 13)
 
-- [ ] unauthenticated POST to products store is redirected
-- [ ] user without catalogue.create is forbidden from store
-- [ ] unauthenticated PATCH to products update is redirected
-- [ ] user without catalogue.update is forbidden from update
-- [ ] store validates required fields
-- [ ] store validates variations.*.regular_price must be non-negative integer
-- [ ] store validates meta_title max 255 chars
-- [ ] creating a variable product with two variations persists both rows
-- [ ] creating a product stores meta_title and meta_description
-- [ ] updating a variable product syncs existing and adds new variations
-- [ ] updating a variable product removes variations not in the submitted list
-- [ ] switching product type from variable to simple deletes variations
-- [ ] creating a product with image_ids sets sort_order and marks first as featured
+- [x] unauthenticated POST to products store is redirected → `TestCatalogueChangesNeedPermission`
+- [x] user without catalogue.create is forbidden from store → `TestCatalogueChangesNeedPermission`
+- [x] unauthenticated PATCH to products update is redirected → `TestCatalogueChangesNeedPermission`
+- [x] user without catalogue.update is forbidden from update → `TestCatalogueChangesNeedPermission`
+- [x] store validates required fields → `TestProductFormRefusals`
+- [x] store validates variations.*.regular_price must be non-negative integer → `TestProductFormRefusals`
+- [x] store validates meta_title max 255 chars → `TestProductFormRefusals`
+- [x] creating a variable product with two variations persists both rows → `TestProductVariations`
+- [x] creating a product stores meta_title and meta_description → `TestManagingProducts`
+- [x] updating a variable product syncs existing and adds new variations → `TestProductVariations`
+- [x] updating a variable product removes variations not in the submitted list → `TestProductVariations`
+- [x] switching product type from variable to simple deletes variations → `TestProductVariations`
+- [x] creating a product with image_ids sets sort_order and marks first as featured → `TestManagingProducts`
 
-**Feature/Catalogue/CategoryCacheTest.php** (0 of 5)
+**Feature/Catalogue/CategoryCacheTest.php** (5 of 5)
 
-- [ ] caches the category tree on first call and reuses it on subsequent calls
-- [ ] busts the category tree cache when a category is saved
-- [ ] busts the category tree cache when a category is deleted
-- [ ] allows explicit cache bust via CategoryService::bustTreeCache()
-- [ ] loads the category tree with children in a bounded number of queries
+- [x] caches the category tree on first call and reuses it on subsequent calls (not needed: no caller)
+- [x] busts the category tree cache when a category is saved (not needed: no caller)
+- [x] busts the category tree cache when a category is deleted (not needed: no caller)
+- [x] allows explicit cache bust via CategoryService::bustTreeCache() (not needed: no caller)
+- [x] loads the category tree with children in a bounded number of queries (not needed: no caller)
 
-**Feature/ExampleTest.php** (0 of 1)
+**Feature/ExampleTest.php** (1 of 1)
 
-- [ ] returns a successful response
+- [x] returns a successful response → `TestHomePage`
 
-**Feature/Media/ImagePipelineTest.php** (0 of 5)
+**Feature/Media/ImagePipelineTest.php** (5 of 5)
 
-- [ ] generateVariants skips non-image mime types without error
-- [ ] generateVariants generates webp and width variants for a jpeg
-- [ ] generateVariants does not upscale images smaller than variant widths
-- [ ] generateVariants skips image exceeding MAX_DIMENSION
-- [ ] upload endpoint stores media with srcset after variant generation
+- [x] generateVariants skips non-image mime types without error → `TestUploadedDrawingsCannotRunScripts`
+- [x] generateVariants generates webp and width variants for a jpeg → `TestUploadingMedia`
+- [x] generateVariants does not upscale images smaller than variant widths → `TestUploadingMedia`
+- [x] generateVariants skips image exceeding MAX_DIMENSION → `TestLargeUploadsAreRefused`
+- [x] upload endpoint stores media with srcset after variant generation → `TestUploadingMedia`
 
-**Feature/MediaUploadTest.php** (0 of 6)
+**Feature/MediaUploadTest.php** (6 of 6)
 
-- [ ] authenticated user with media.upload can upload a file
-- [ ] file is persisted on the storage disk after upload
-- [ ] unauthenticated user cannot upload media
-- [ ] user without media.upload permission gets 403
-- [ ] files with disallowed mime types are rejected
-- [ ] user with media.delete can delete a media record
+- [x] authenticated user with media.upload can upload a file → `TestUploadingMedia`
+- [x] file is persisted on the storage disk after upload → `TestUploadingMedia`
+- [x] unauthenticated user cannot upload media → `TestCatalogueChangesNeedPermission`
+- [x] user without media.upload permission gets 403 → `TestCatalogueChangesNeedPermission`
+- [x] files with disallowed mime types are rejected → `TestUploadsAreKnownByTheirContent`
+- [x] user with media.delete can delete a media record → `TestUploadingMedia`
 
-**Feature/PageBuilder/BuilderTemplateTest.php** (0 of 14)
+**Feature/PageBuilder/BuilderTemplateTest.php** (14 of 14)
 
-- [ ] rejects unauthenticated access to template index
-- [ ] rejects a user without settings.update permission
-- [ ] returns an empty templates list for a new user
-- [ ] returns templates created by the authenticated user
-- [ ] returns global templates regardless of creator
-- [ ] does not return private templates of another user
-- [ ] rejects unauthenticated template store
-- [ ] rejects template store without permission
-- [ ] validates required name
-- [ ] validates content structure
-- [ ] creates a template and returns 201 with ulid
-- [ ] assigns the authenticated user as created_by
-- [ ] allows a user to delete their own template
-- [ ] prevents a user from deleting another user's template
+- [x] rejects unauthenticated access to template index → `TestCatalogueChangesNeedPermission`
+- [x] rejects a user without settings.update permission → `TestCatalogueChangesNeedPermission`
+- [x] returns an empty templates list for a new user → `TestSavedTemplates`
+- [x] returns templates created by the authenticated user → `TestSavedTemplates`
+- [x] returns global templates regardless of creator → `TestSavedTemplates`
+- [x] does not return private templates of another user → `TestSavedTemplates`
+- [x] rejects unauthenticated template store → `TestCatalogueChangesNeedPermission`
+- [x] rejects template store without permission → `TestCatalogueChangesNeedPermission`
+- [x] validates required name → `TestSavedTemplates`
+- [x] validates content structure → `TestSavedTemplates`
+- [x] creates a template and returns 201 with ulid → `TestSavedTemplates`
+- [x] assigns the authenticated user as created_by → `TestSavedTemplates`
+- [x] allows a user to delete their own template → `TestSavedTemplates`
+- [x] prevents a user from deleting another user's template → `TestSavedTemplates`
 
-**Feature/PageBuilder/ConditionResolverTest.php** (3 of 17)
+**Feature/PageBuilder/ConditionResolverTest.php** (17 of 17)
 
-- [ ] resolves a header with null conditions as site-wide on the front page
-- [ ] resolves a header with empty-array conditions as site-wide on any context
-- [ ] returns null when no active template exists for the type
-- [ ] returns null when the only template is inactive
-- [ ] prefers a product-specific header over entire_site on a matching product page
-- [ ] falls back to entire_site header on a product page that has no specific header
+- [x] resolves a header with null conditions as site-wide on the front page → `TestPickPrefersTheMostSpecificTemplate`
+- [x] resolves a header with empty-array conditions as site-wide on any context → `TestPickPrefersTheMostSpecificTemplate`
+- [x] returns null when no active template exists for the type → `TestPickPrefersTheMostSpecificTemplate`
+- [x] returns null when the only template is inactive → `TestThemeTemplatesFollowTheirConditions`
+- [x] prefers a product-specific header over entire_site on a matching product page → `TestPickPrefersTheMostSpecificTemplate`
+- [x] falls back to entire_site header on a product page that has no specific header → `TestPickPrefersTheMostSpecificTemplate`
 - [x] prefers wildcard entity over entire_site → `TestPickPrefersTheMostSpecificTemplate`
 - [x] prefers exact id over wildcard entity → `TestPickPrefersTheMostSpecificTemplate`
-- [ ] prefers front_page over entire_site on the homepage
+- [x] prefers front_page over entire_site on the homepage → `TestPickPrefersTheMostSpecificTemplate`
 - [x] excludes a template when an exclude rule matches the current context → `TestPickPrefersTheMostSpecificTemplate`
-- [ ] does not exclude a template when the exclude rule does not match
-- [ ] resolves a category-archive-specific header on a category page
-- [ ] does not apply a category header on a different category
-- [ ] resolves an e404 header on the not-found page
-- [ ] does not apply the e404 header on a non-404 page
-- [ ] returns the content array via matchedContent when a template matches
-- [ ] returns null from matchedContent when nothing matches
+- [x] does not exclude a template when the exclude rule does not match → `TestPickPrefersTheMostSpecificTemplate`
+- [x] resolves a category-archive-specific header on a category page → `TestPickPrefersTheMostSpecificTemplate`
+- [x] does not apply a category header on a different category → `TestPickPrefersTheMostSpecificTemplate`
+- [x] resolves an e404 header on the not-found page → `TestPickPrefersTheMostSpecificTemplate`
+- [x] does not apply the e404 header on a non-404 page → `TestPickPrefersTheMostSpecificTemplate`
+- [x] returns the content array via matchedContent when a template matches → `TestThemeTemplatesFollowTheirConditions`
+- [x] returns null from matchedContent when nothing matches → `TestThemeTemplatesFollowTheirConditions`
 
-**Feature/PageBuilder/SaveBuilderContentTest.php** (0 of 8)
+**Feature/PageBuilder/SaveBuilderContentTest.php** (8 of 8)
 
-- [ ] rejects an unauthenticated save
-- [ ] forbids a user without cms.update
-- [ ] saves valid content and writes a revision
-- [ ] rejects a payload missing schemaVersion
-- [ ] rejects components with the wrong shape
-- [ ] rejects a tree deeper than the maximum depth
-- [ ] rejects more components than the maximum count
-- [ ] still accepts a valid empty-components document
+- [x] rejects an unauthenticated save → `TestCatalogueChangesNeedPermission`
+- [x] forbids a user without cms.update → `TestCatalogueChangesNeedPermission`
+- [x] saves valid content and writes a revision → `TestBuildingAPage`
+- [x] rejects a payload missing schemaVersion → `TestBuilderRefusesBadContent`
+- [x] rejects components with the wrong shape → `TestBuilderRefusesBadContent`
+- [x] rejects a tree deeper than the maximum depth → `TestBuilderRefusesBadContent`
+- [x] rejects more components than the maximum count → `TestBuilderRefusesBadContent`
+- [x] still accepts a valid empty-components document → `TestBuilderRefusesBadContent`
 
-**Feature/Storefront/FormSubmissionTest.php** (0 of 11)
+**Feature/Storefront/FormSubmissionTest.php** (11 of 11)
 
-- [ ] valid form submission is stored and redirects with success
-- [ ] stored submission payload matches submitted fields
-- [ ] submission with filled honeypot is silently rejected with no DB record
-- [ ] form_key is required
-- [ ] form_key must be alpha_dash
-- [ ] fields is required
-- [ ] empty fields array is rejected
-- [ ] individual field values are truncated to 2000 chars
-- [ ] form_submissions table exists and ulid is generated on creation
-- [ ] form_submissions stores ip_address
-- [ ] storefront.forms.submit route exists
+- [x] valid form submission is stored and redirects with success → `TestFormWidget`
+- [x] stored submission payload matches submitted fields → `TestFormWidget`
+- [x] submission with filled honeypot is silently rejected with no DB record → `TestFormWidget`
+- [x] form_key is required → `TestFormWidget`
+- [x] form_key must be alpha_dash → `TestFormWidget`
+- [x] fields is required → `TestFormWidget`
+- [x] empty fields array is rejected → `TestFormWidget`
+- [x] individual field values are truncated to 2000 chars → `TestFormWidget`
+- [x] form_submissions table exists and ulid is generated on creation → `TestFormWidget`
+- [x] form_submissions stores ip_address → `TestFormWidget`
+- [x] storefront.forms.submit route exists → `TestFormWidget`
 
-**Feature/Storefront/ThemeConditionsTest.php** (0 of 10)
+**Feature/Storefront/ThemeConditionsTest.php** (10 of 10)
 
-- [ ] serves the site-wide header on the home page
-- [ ] serves null header when no template has a matching condition
-- [ ] serves the product-specific header on the matching product page
-- [ ] does NOT serve the product-specific header on a different product
-- [ ] does not serve a header excluded for the current page context
-- [ ] denies updateConditions to unauthenticated users with 403
-- [ ] denies updateConditions to an authenticated user without cms.update permission
-- [ ] saves conditions for an authorised user
-- [ ] rejects an invalid rule format in updateConditions
-- [ ] rejects an invalid mode in updateConditions
+- [x] serves the site-wide header on the home page → `TestThemeTemplatesFollowTheirConditions`
+- [x] serves null header when no template has a matching condition → `TestThemeTemplatesFollowTheirConditions`
+- [x] serves the product-specific header on the matching product page → `TestThemeTemplatesFollowTheirConditions`
+- [x] does NOT serve the product-specific header on a different product → `TestThemeTemplatesFollowTheirConditions`
+- [x] does not serve a header excluded for the current page context → `TestThemeTemplatesFollowTheirConditions`
+- [x] denies updateConditions to unauthenticated users with 403 → `TestCatalogueChangesNeedPermission`
+- [x] denies updateConditions to an authenticated user without cms.update permission → `TestCatalogueChangesNeedPermission`
+- [x] saves conditions for an authorised user → `TestThemeTemplateConditions`
+- [x] rejects an invalid rule format in updateConditions → `TestThemeTemplateConditions`
+- [x] rejects an invalid mode in updateConditions → `TestThemeTemplateConditions`
 
-**Feature/Storefront/ThemeTemplateResolutionTest.php** (0 of 4)
+**Feature/Storefront/ThemeTemplateResolutionTest.php** (4 of 4)
 
-- [ ] renders the entire-site product template on a product page
-- [ ] prefers a product-specific template over the entire-site one
-- [ ] falls back to an archive template when a category has no own content
-- [ ] uses the category own content over the archive template when present
+- [x] renders the entire-site product template on a product page → `TestThemeTemplatesFollowTheirConditions`
+- [x] prefers a product-specific template over the entire-site one → `TestThemeTemplatesFollowTheirConditions`
+- [x] falls back to an archive template when a category has no own content → `TestBrandAndCategoryPages`
+- [x] uses the category own content over the archive template when present → `TestBrandAndCategoryPages`
 
 ### Phase 4: Pricing, tax, stock, coupons, shipping, add-ons, cart
 
@@ -530,17 +530,17 @@ Nothing in the React code calls this.
 - [ ] admin with shipping.delete can delete a pickup location
 - [ ] soft-deleted pickup locations are excluded from the index list
 
-**Feature/Admin/ProductAddonsTest.php** (0 of 9)
+**Feature/Admin/ProductAddonsTest.php** (9 of 9)
 
-- [ ] creating a product with addon groups and options persists both
-- [ ] creating a product without addon_groups behaves exactly as before
-- [ ] updating a product syncs existing addon group/option by ulid and adds new ones
-- [ ] updating a product soft-deletes addon groups not in the submitted list
-- [ ] updating a product soft-deletes addon options not in the submitted list
-- [ ] updating a product without the addon_groups key leaves existing groups untouched
-- [ ] store validates addon_groups.*.type must be an allowed value
-- [ ] store validates addon_groups.*.options.*.price_delta is required and an integer
-- [ ] store validates addon_groups.*.options.*.label is required
+- [x] creating a product with addon groups and options persists both → `TestProductAddons`
+- [x] creating a product without addon_groups behaves exactly as before → `TestManagingProducts`
+- [x] updating a product syncs existing addon group/option by ulid and adds new ones → `TestProductAddons`
+- [x] updating a product soft-deletes addon groups not in the submitted list → `TestProductAddons`
+- [x] updating a product soft-deletes addon options not in the submitted list → `TestProductAddons`
+- [x] updating a product without the addon_groups key leaves existing groups untouched → `TestProductAddons`
+- [x] store validates addon_groups.*.type must be an allowed value → `TestProductFormRefusals`
+- [x] store validates addon_groups.*.options.*.price_delta is required and an integer → `TestProductFormRefusals`
+- [x] store validates addon_groups.*.options.*.label is required → `TestProductFormRefusals`
 
 **Feature/Admin/ShippingZoneTest.php** (0 of 18)
 

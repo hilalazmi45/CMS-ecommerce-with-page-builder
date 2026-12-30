@@ -2,7 +2,10 @@ package inertia
 
 import (
 	"errors"
+	"maps"
 	"net/http"
+	"slices"
+	"strconv"
 
 	contractshttp "github.com/goravel/framework/contracts/http"
 
@@ -35,14 +38,38 @@ func redirect(ctx contractshttp.Context, target string) contractshttp.AbortableR
 	return ctx.Response().Redirect(code, target)
 }
 
-// Refuse goes back with the reasons for a refusal, and reports any other error.
+// Refuse gives the reasons for a refusal, and reports any other error.
 func Refuse(ctx contractshttp.Context, err error) contractshttp.Response {
 	var refusal interface{ Fields() map[string]string }
 	if !errors.As(err, &refusal) {
 		return Fail(ctx, err)
 	}
 
+	if ExpectsJSON(ctx.Request()) {
+		return invalid(ctx, refusal.Fields())
+	}
+
 	return BackWithErrors(ctx, refusal.Fields())
+}
+
+// invalid answers a fetch call in Laravel's shape, with one message per field.
+func invalid(ctx contractshttp.Context, messages map[string]string) contractshttp.Response {
+	errors := make(map[string][]string, len(messages))
+	summary := ""
+	for _, field := range slices.Sorted(maps.Keys(messages)) {
+		errors[field] = []string{messages[field]}
+		if summary == "" {
+			summary = messages[field]
+		}
+	}
+	switch more := len(messages) - 1; {
+	case more == 1:
+		summary += " (and 1 more error)"
+	case more > 1:
+		summary += " (and " + strconv.Itoa(more) + " more errors)"
+	}
+
+	return ctx.Response().Json(http.StatusUnprocessableEntity, map[string]any{"message": summary, "errors": errors})
 }
 
 func BackWithErrors(ctx contractshttp.Context, messages map[string]string) contractshttp.Response {

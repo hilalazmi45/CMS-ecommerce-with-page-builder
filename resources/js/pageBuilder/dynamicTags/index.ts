@@ -17,7 +17,7 @@
 // Ensure built-in tags are registered on first import of this barrel.
 import './registry';
 
-export { resolveTags, hasTags } from './resolveTags';
+export { escapeHtml, resolveTags, hasTags } from './resolveTags';
 export { getAllTags, getTagsByCategory, registerTag } from './registry';
 export { useDynamicTagContext } from './useDynamicTagContext';
 export type { DynamicTag, DynamicTagContext } from './types';

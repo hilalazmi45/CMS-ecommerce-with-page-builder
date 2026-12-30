@@ -56,15 +56,33 @@ func Render(ctx contractshttp.Context, component string, storefront pagebuilder.
 // Fail logs an unexpected error and shows the visitor nothing about it.
 func Fail(ctx contractshttp.Context, err error) contractshttp.Response {
 	facades.Log().WithContext(ctx).Error(err)
-	return ctx.Response().String(http.StatusInternalServerError, "Server Error")
+	return Refusal(ctx, http.StatusInternalServerError, "Server Error")
 }
 
 func Forbidden(ctx contractshttp.Context) contractshttp.AbortableResponse {
-	return ctx.Response().String(http.StatusForbidden, "This action is unauthorized.")
+	return Refusal(ctx, http.StatusForbidden, "This action is unauthorized.")
 }
 
 func NotFound(ctx contractshttp.Context) contractshttp.AbortableResponse {
-	return ctx.Response().String(http.StatusNotFound, "Not Found")
+	return Refusal(ctx, http.StatusNotFound, "Not Found")
+}
+
+// Refusal answers with a short message, as JSON when the caller asked for JSON.
+func Refusal(ctx contractshttp.Context, status int, message string) contractshttp.AbortableResponse {
+	if ExpectsJSON(ctx.Request()) {
+		return ctx.Response().Json(status, map[string]string{"message": message})
+	}
+
+	return ctx.Response().String(status, message)
+}
+
+func ExpectsJSON(request contractshttp.ContextRequest) bool {
+	accept, _, _ := strings.Cut(request.Header("Accept"), ",")
+	accept = strings.TrimSpace(accept)
+	anyType := accept == "" || accept == "*/*" || accept == "*"
+
+	return strings.Contains(accept, "/json") || strings.Contains(accept, "+json") ||
+		(request.Header("X-Requested-With") == "XMLHttpRequest" && anyType)
 }
 
 func render(ctx contractshttp.Context, component string, storefront pagebuilder.Context, props Props) ([]byte, string, error) {

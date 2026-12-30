@@ -138,6 +138,9 @@ func Add(ctx context.Context, cart *Cart, input AddInput) error {
 	} else if product.Type == "variable" {
 		return &Error{"Please choose a product option first."}
 	}
+	if !product.HasPrice(variation) {
+		return &Error{"Product is not available for purchase."}
+	}
 
 	configuration := addons.Configuration{}
 	if facades.Config().GetBool("commerce.addons.enabled") {

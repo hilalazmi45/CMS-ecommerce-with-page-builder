@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import './registry'; // seeds the shared tagMap with built-in tags
-import { resolveTags, hasTags } from './resolveTags';
+import { escapeHtml, resolveTags, hasTags } from './resolveTags';
 import type { DynamicTagContext } from './types';
 import type { StorefrontProduct } from '@/pageBuilder/render/StorefrontContext';
 
@@ -64,6 +64,21 @@ describe('resolveTags', () => {
 
     it('resolves the current year as four digits', () => {
         expect(resolveTags('{date.year}', ctx())).toMatch(/^\d{4}$/);
+    });
+
+    it('escapes values, and only values, for HTML text', () => {
+        const attack = ctx({
+            storefront: {
+                currentProduct: product({ name: `<img src=x onerror="alert(1)"> & 'co'` }),
+                products: [],
+                categories: [],
+                brands: [],
+            },
+        });
+
+        expect(resolveTags('<b>{product.title}</b>', attack, escapeHtml)).toBe(
+            '<b>&lt;img src=x onerror=&quot;alert(1)&quot;&gt; &amp; &#39;co&#39;</b>',
+        );
     });
 
     it('hasTags detects token presence', () => {

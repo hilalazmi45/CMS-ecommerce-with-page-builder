@@ -16,11 +16,7 @@ const (
 	roleClass = `App\Models\Role`
 )
 
-// FieldError is a refusal to show next to one form field.
-type FieldError struct{ Field, Message string }
-
-func (e *FieldError) Error() string             { return e.Message }
-func (e *FieldError) Fields() map[string]string { return map[string]string{e.Field: e.Message} }
+type FieldError = support.FieldError
 
 type RoleInput struct {
 	Name, Slug    string
@@ -35,14 +31,14 @@ type RoleInput struct {
 // themselves or give it a permission they do not hold.
 func SaveRole(ctx context.Context, actor *Actor, source activity.Source, role *Role, input RoleInput) error {
 	if role.Slug == SuperAdministrator && input.Slug != role.Slug {
-		return &FieldError{"slug", "The slug of this role cannot change."}
+		return &FieldError{Field: "slug", Message: "The slug of this role cannot change."}
 	}
 	if !actor.IsSuperAdmin() {
 		if input.Level < actor.Level() {
-			return &FieldError{"level", "You cannot set a level above your own."}
+			return &FieldError{Field: "level", Message: "You cannot set a level above your own."}
 		}
 		if input.Slug == SuperAdministrator {
-			return &FieldError{"slug", "This slug is reserved."}
+			return &FieldError{Field: "slug", Message: "This slug is reserved."}
 		}
 		if err := checkPermissions(ctx, actor, role.ID, input); err != nil {
 			return err
@@ -91,7 +87,7 @@ func checkPermissions(ctx context.Context, actor *Actor, roleID uint64, input Ro
 		if err != nil {
 			return err
 		}
-		added = without(added, current)
+		added = support.Without(added, current)
 	}
 	if len(added) == 0 {
 		return nil
@@ -102,7 +98,7 @@ func checkPermissions(ctx context.Context, actor *Actor, roleID uint64, input Ro
 		return err
 	}
 	if !actor.holdsAll(permissions) {
-		return &FieldError{"permission_ids", "You cannot give a permission you do not have."}
+		return &FieldError{Field: "permission_ids", Message: "You cannot give a permission you do not have."}
 	}
 
 	return nil
@@ -167,10 +163,10 @@ func UpdateUser(ctx context.Context, actor *Actor, source activity.Source, targe
 	if !actor.CanChangeSignIn(target) {
 		const message = "You cannot change this for someone with permissions you do not have."
 		if input.Email != user.Email {
-			return &FieldError{"email", message}
+			return &FieldError{Field: "email", Message: message}
 		}
 		if input.Password != "" {
-			return &FieldError{"password", message}
+			return &FieldError{Field: "password", Message: message}
 		}
 	}
 	if !input.KeepRoles {
@@ -178,7 +174,7 @@ func UpdateUser(ctx context.Context, actor *Actor, source activity.Source, targe
 		for _, role := range target.Roles {
 			current = append(current, role.ID)
 		}
-		if err := checkRoles(ctx, actor, without(input.RoleIDs, current)); err != nil {
+		if err := checkRoles(ctx, actor, support.Without(input.RoleIDs, current)); err != nil {
 			return err
 		}
 	}
@@ -258,7 +254,7 @@ func refuseLastSuperAdmin(tx orm.Query, userID uint64, field string) error {
 		return err
 	}
 	if len(active) == 1 && active[0] == userID {
-		return &FieldError{field, "This is the only active Super Administrator. Give someone else the role first."}
+		return &FieldError{Field: field, Message: "This is the only active Super Administrator. Give someone else the role first."}
 	}
 
 	return nil
@@ -275,7 +271,7 @@ func checkRoles(ctx context.Context, actor *Actor, added []uint64) error {
 	}
 	for i := range roles {
 		if !actor.CanGrant(&roles[i]) {
-			return &FieldError{"role_ids", "You cannot give the role " + roles[i].Name + ", because it can do more than you."}
+			return &FieldError{Field: "role_ids", Message: "You cannot give the role " + roles[i].Name + ", because it can do more than you."}
 		}
 	}
 
@@ -283,45 +279,9 @@ func checkRoles(ctx context.Context, actor *Actor, added []uint64) error {
 }
 
 func SyncPermissions(tx orm.Query, roleID uint64, ids []uint64) error {
-	return syncLinks(tx, "permission_role", "role_id", roleID, "permission_id", ids)
+	return support.SyncLinks(tx, "permission_role", "role_id", roleID, "permission_id", ids)
 }
 
 func SyncRoles(tx orm.Query, userID uint64, ids []uint64) error {
-	return syncLinks(tx, "role_user", "user_id", userID, "role_id", ids)
-}
-
-// syncLinks makes ids the complete list of the owner's links. The names come from
-// the two functions above, never from input.
-func syncLinks(tx orm.Query, table, owner string, ownerID uint64, related string, ids []uint64) error {
-	var current []uint64
-	if err := tx.Table(table).Where(owner, ownerID).Pluck(related, &current); err != nil {
-		return err
-	}
-
-	if removed := without(current, ids); len(removed) > 0 {
-		_, err := tx.Exec("DELETE FROM "+table+" WHERE "+owner+" = ? AND "+related+" IN ?", ownerID, removed)
-		if err != nil {
-			return err
-		}
-	}
-	for _, id := range without(ids, current) {
-		_, err := tx.Exec("INSERT INTO "+table+" ("+owner+", "+related+") VALUES (?, ?)", ownerID, id)
-		if err != nil {
-			return err
-		}
-	}
-
-	return nil
-}
-
-// without returns the ids that are not in excluded, each one once.
-func without(ids, excluded []uint64) []uint64 {
-	var rest []uint64
-	for _, id := range ids {
-		if !slices.Contains(excluded, id) && !slices.Contains(rest, id) {
-			rest = append(rest, id)
-		}
-	}
-
-	return rest
+	return support.SyncLinks(tx, "role_user", "user_id", userID, "role_id", ids)
 }

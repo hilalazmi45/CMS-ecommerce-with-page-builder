@@ -1,44 +1,11 @@
 package catalogue
 
 import (
-	"strings"
-
 	"gorm.io/gorm"
 
+	"visual-commerce/app/domain/media"
 	"visual-commerce/app/support"
 )
-
-type Media struct {
-	ID         uint64         `json:"id"`
-	Ulid       string         `json:"ulid"`
-	Disk       string         `json:"disk"`
-	Path       string         `json:"path"`
-	FileName   string         `json:"file_name"`
-	MimeType   string         `json:"mime_type"`
-	Extension  string         `json:"extension"`
-	Size       uint64         `json:"size"`
-	Width      *uint          `json:"width"`
-	Height     *uint          `json:"height"`
-	Srcset     support.JSON   `json:"srcset"`
-	Alt        *string        `json:"alt"`
-	Title      *string        `json:"title"`
-	Collection *string        `json:"collection"`
-	UploadedBy *uint64        `json:"uploaded_by"`
-	CreatedAt  support.Time   `json:"created_at"`
-	UpdatedAt  support.Time   `json:"updated_at"`
-	DeletedAt  gorm.DeletedAt `json:"deleted_at"`
-}
-
-func (Media) TableName() string { return "media" }
-
-// URL returns remote paths unchanged and maps local ones to the public disk.
-func (m *Media) URL(appURL string) string {
-	if strings.HasPrefix(m.Path, "http://") || strings.HasPrefix(m.Path, "https://") {
-		return m.Path
-	}
-
-	return strings.TrimRight(appURL, "/") + "/storage/" + strings.TrimLeft(m.Path, "/")
-}
 
 type Brand struct {
 	ID             uint64       `json:"id"`
@@ -51,6 +18,8 @@ type Brand struct {
 	BuilderContent support.JSON `json:"builder_content"`
 	CreatedAt      support.Time `json:"created_at"`
 	UpdatedAt      support.Time `json:"updated_at"`
+
+	Logo *media.File `gorm:"foreignKey:LogoID" json:"-"`
 }
 
 func (Brand) TableName() string { return "product_brands" }
@@ -68,6 +37,9 @@ type Category struct {
 	BuilderContent support.JSON `json:"builder_content"`
 	CreatedAt      support.Time `json:"created_at"`
 	UpdatedAt      support.Time `json:"updated_at"`
+
+	Image  *media.File `gorm:"foreignKey:ImageID" json:"-"`
+	Parent *Category   `gorm:"foreignKey:ParentID" json:"-"`
 }
 
 func (Category) TableName() string { return "product_categories" }
@@ -78,7 +50,7 @@ type ProductImage struct {
 	MediaID    uint64
 	SortOrder  uint
 	IsFeatured bool
-	Media      *Media `gorm:"foreignKey:MediaID"`
+	Media      *media.File `gorm:"foreignKey:MediaID"`
 }
 
 func (ProductImage) TableName() string { return "product_images" }
@@ -107,7 +79,7 @@ type Variation struct {
 	SortOrder        uint         `json:"sort_order"`
 	CreatedAt        support.Time `json:"created_at"`
 	UpdatedAt        support.Time `json:"updated_at"`
-	Image            *Media       `gorm:"foreignKey:ImageID" json:"image"`
+	Image            *media.File  `gorm:"foreignKey:ImageID" json:"image"`
 }
 
 func (Variation) TableName() string { return "product_variations" }
@@ -161,7 +133,7 @@ type Product struct {
 	Categories []Category     `gorm:"many2many:product_category_product;joinForeignKey:product_id;joinReferences:product_category_id"`
 	Images     []ProductImage `gorm:"foreignKey:ProductID"`
 	Variations []Variation    `gorm:"foreignKey:ProductID"`
-	OgImage    *Media         `gorm:"foreignKey:OgImageID"`
+	OgImage    *media.File    `gorm:"foreignKey:OgImageID"`
 }
 
 func (Product) TableName() string { return "products" }
@@ -179,6 +151,11 @@ func (p *Product) IsOnSale() bool {
 	}
 
 	return p.SalePrice != nil
+}
+
+// HasPrice is false for a product whose price nobody has filled in.
+func (p *Product) HasPrice(v *Variation) bool {
+	return v != nil || p.RegularPrice != nil || p.SalePrice != nil
 }
 
 // UnitPrice is the price in sen charged for the product or its variation.
@@ -218,26 +195,28 @@ type Review struct {
 func (Review) TableName() string { return "product_reviews" }
 
 type Attribute struct {
-	ID        uint64
-	Ulid      string
-	Name      string
-	Slug      string
-	Type      string
-	IsGlobal  bool
-	SortOrder uint
-	CreatedAt support.Time
-	UpdatedAt support.Time
+	ID        uint64       `json:"id"`
+	Ulid      string       `json:"ulid"`
+	Name      string       `json:"name"`
+	Slug      string       `json:"slug"`
+	Type      string       `json:"type"`
+	IsGlobal  bool         `json:"is_global"`
+	SortOrder uint         `json:"sort_order"`
+	CreatedAt support.Time `json:"created_at"`
+	UpdatedAt support.Time `json:"updated_at"`
+
+	Values []AttributeValue `gorm:"foreignKey:AttributeID" json:"values"`
 }
 
 func (Attribute) TableName() string { return "product_attributes" }
 
 type AttributeValue struct {
-	ID          uint64
-	AttributeID uint64
-	Value       string
-	Slug        string
-	ColorHex    *string
-	SortOrder   uint
+	ID          uint64  `json:"id"`
+	AttributeID uint64  `json:"attribute_id"`
+	Value       string  `json:"value"`
+	Slug        string  `json:"slug"`
+	ColorHex    *string `json:"color_hex"`
+	SortOrder   uint    `json:"sort_order"`
 }
 
 func (AttributeValue) TableName() string { return "product_attribute_values" }

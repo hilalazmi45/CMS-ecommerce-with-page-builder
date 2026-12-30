@@ -146,3 +146,35 @@ func TestWishlistIsShared(t *testing.T) {
 	result.prop(t, "auth", &auth)
 	equal(t, "user", auth.User.Email, user.Email)
 }
+
+func TestProductsWithoutAPriceAreNotSold(t *testing.T) {
+	fresh(t)
+	product := newProduct(t, 5)
+	c := newClient(t)
+	set := func(regular, sale any) {
+		change(t, "products", product.ID, map[string]any{"regular_price": regular, "sale_price": sale})
+	}
+
+	set(nil, nil)
+	c.addToCart(product, 1).redirectsTo(t, "/previous")
+	equal(t, "message", c.flash().Error, "Product is not available for purchase.")
+	equal(t, "items without a price", c.cart().ItemCount, 0)
+
+	// A price of zero that somebody typed is a gift, and a sale price is a price.
+	for i, prices := range [][2]any{{1000, nil}, {nil, 900}, {0, nil}} {
+		set(prices[0], prices[1])
+		c.addToCart(product, 1).redirectsTo(t, "/previous")
+		equal(t, "items with a price", c.cart().ItemCount, i+1)
+	}
+
+	// The price of a variable product is that of the chosen variation.
+	set(nil, nil)
+	change(t, "products", product.ID, map[string]any{"type": "variable"})
+	size := catalogue.Variation{
+		Ulid: support.NewULID(), ProductID: product.ID, RegularPrice: 500, StockStatus: "instock", Backorders: "no", IsActive: true,
+	}
+	check(t, facades.Orm().Query().Omit("Image").Create(&size))
+	buyer := newClient(t)
+	buyer.post("/cart/add", map[string]any{"product_id": product.ID, "variation_id": size.ID, "quantity": 1})
+	equal(t, "variations", buyer.cart().ItemCount, 1)
+}

@@ -63,6 +63,30 @@ func List[T any](items []T) []T {
 	return items
 }
 
+// Encode writes a decoded request value as PHP stores it: without any {}, which
+// is [] in PHP.
+func Encode(value any) (JSON, error) {
+	return json.Marshal(withoutEmptyObjects(value))
+}
+
+func withoutEmptyObjects(value any) any {
+	switch v := value.(type) {
+	case map[string]any:
+		if len(v) == 0 {
+			return []any{}
+		}
+		for name := range v {
+			v[name] = withoutEmptyObjects(v[name])
+		}
+	case []any:
+		for i := range v {
+			v[i] = withoutEmptyObjects(v[i])
+		}
+	}
+
+	return value
+}
+
 type Pair struct {
 	Key   string
 	Value any

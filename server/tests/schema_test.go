@@ -20,6 +20,7 @@ import (
 	"visual-commerce/app/domain/idempotency"
 	"visual-commerce/app/domain/identity"
 	"visual-commerce/app/domain/inventory"
+	"visual-commerce/app/domain/media"
 	"visual-commerce/app/domain/orders"
 	"visual-commerce/app/domain/pagebuilder"
 	"visual-commerce/app/domain/payments"
@@ -31,7 +32,7 @@ import (
 
 var models = []any{
 	activity.Entry{}, addons.Group{}, addons.Option{}, cart.Cart{}, cart.Item{},
-	catalogue.Attribute{}, catalogue.AttributeValue{}, catalogue.Brand{}, catalogue.Category{}, catalogue.Media{},
+	catalogue.Attribute{}, catalogue.AttributeValue{}, catalogue.Brand{}, catalogue.Category{}, media.File{},
 	catalogue.Product{}, catalogue.ProductImage{}, catalogue.Review{}, catalogue.Variation{},
 	cms.Page{}, cms.PageRevision{}, customers.Address{}, customers.Wishlist{}, forms.Submission{}, idempotency.Record{},
 	identity.PasswordResetToken{}, identity.Permission{}, identity.Role{}, identity.User{}, inventory.Movement{},

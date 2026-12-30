@@ -2,6 +2,7 @@ package inertia
 
 import (
 	"context"
+	"strings"
 
 	contractshttp "github.com/goravel/framework/contracts/http"
 	"github.com/goravel/framework/facades"
@@ -34,7 +35,7 @@ func shared(ctx contractshttp.Context, storefront pagebuilder.Context) Props {
 		}),
 		"ziggy": Lazy(func() (any, error) {
 			config := ziggy()
-			config.Location = support.AppURL() + request.Origin().URL.EscapedPath()
+			config.Location = support.AppURL() + strings.TrimSuffix(request.Origin().URL.EscapedPath(), "/")
 			return config, nil
 		}),
 		"commerce":     map[string]any{"buyNowEnabled": facades.Config().GetBool("commerce.buy_now.enabled")},

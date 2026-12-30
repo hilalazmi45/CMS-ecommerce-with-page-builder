@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
@@ -114,11 +115,11 @@ func (s *server) send(who *visitor, step step, path string) (answer, error) {
 	if method == "" {
 		method = http.MethodGet
 	}
-	form, err := json.Marshal(step.Form)
+	body, contentType, err := s.body(step)
 	if err != nil {
 		return answer{}, err
 	}
-	request, err := http.NewRequest(method, s.address+path, bytes.NewBufferString(s.fill(string(form))))
+	request, err := http.NewRequest(method, s.address+path, body)
 	if err != nil {
 		return answer{}, err
 	}
@@ -126,7 +127,7 @@ func (s *server) send(who *visitor, step step, path string) (answer, error) {
 	request.Header.Set("X-Requested-With", "XMLHttpRequest")
 	request.Header.Set("Referer", s.address+who.page)
 	if method != http.MethodGet {
-		request.Header.Set("Content-Type", "application/json")
+		request.Header.Set("Content-Type", contentType)
 		request.Header.Set("X-XSRF-TOKEN", who.cookie(s.address, "XSRF-TOKEN"))
 	}
 	if step.JSON {
@@ -144,6 +145,30 @@ func (s *server) send(who *visitor, step step, path string) (answer, error) {
 	defer func() { _ = response.Body.Close() }()
 
 	return s.read(response)
+}
+
+func (s *server) body(step step) (body *bytes.Buffer, contentType string, err error) {
+	if step.File == nil {
+		form, err := json.Marshal(step.Form)
+		return bytes.NewBufferString(s.fill(string(form))), "application/json", err
+	}
+
+	body = &bytes.Buffer{}
+	form := multipart.NewWriter(body)
+	for name, value := range step.Form {
+		if err := form.WriteField(name, fmt.Sprint(value)); err != nil {
+			return nil, "", err
+		}
+	}
+	part, err := form.CreateFormFile("file", step.File.Name)
+	if err != nil {
+		return nil, "", err
+	}
+	if _, err := part.Write(append(step.File.Base64, step.File.Text...)); err != nil {
+		return nil, "", err
+	}
+
+	return body, form.FormDataContentType(), form.Close()
 }
 
 func (s *server) read(response *http.Response) (answer, error) {
@@ -187,6 +212,7 @@ func (v *visitor) cookie(address, name string) string {
 
 func (s *server) fill(text string) string {
 	for name, value := range s.saved {
+		text = strings.ReplaceAll(text, `"{#`+name+`}"`, value)
 		text = strings.ReplaceAll(text, "{"+name+"}", value)
 	}
 

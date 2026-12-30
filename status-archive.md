@@ -2,6 +2,10 @@
 
 Finished work, newest first. Open work is in `status.md`.
 
+## Always one Super Administrator (merged December 2026, [PR 5](https://github.com/hilalazmi45/CMS-ecommerce-with-page-builder/pull/5))
+
+The site always keeps one active Super Administrator (Go only). The last one cannot be deleted, deactivated or lose the role, and the role itself cannot be deleted. Seeding restores a deleted system role.
+
 ## Phase 2: foundation in Go (merged 26 December 2026, [PR 4](https://github.com/hilalazmi45/CMS-ecommerce-with-page-builder/pull/4))
 
 - Config, models for all tables, a baseline migration and seeders. Go can start from an empty database.

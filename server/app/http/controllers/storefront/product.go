@@ -12,14 +12,12 @@ import (
 	"visual-commerce/app/support"
 )
 
-var emptySchema = support.JSON(`{"schemaVersion":1,"components":[]}`)
-
 func ShowProduct(ctx contractshttp.Context) contractshttp.Response {
 	request := ctx.Request().Origin().Context()
 	appURL := support.AppURL()
 
 	product, err := catalogue.FindBySlug(request, ctx.Request().Route("product"))
-	if errors.Is(err, catalogue.ErrNotFound) {
+	if errors.Is(err, support.ErrNotFound) {
 		return inertia.NotFound(ctx)
 	}
 	if err != nil {
@@ -36,7 +34,7 @@ func ShowProduct(ctx contractshttp.Context) contractshttp.Response {
 					return content, err
 				}
 			}
-			return emptySchema, nil
+			return support.JSON(pagebuilder.Empty), nil
 		}),
 		"product":    catalogue.Detail(product, appURL),
 		"variations": catalogue.ActiveVariations(product, appURL),

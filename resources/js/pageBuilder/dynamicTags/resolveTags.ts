@@ -25,15 +25,26 @@ const TOKEN_RE = /\{([a-z][a-z0-9._-]*)\}/g;
  *
  * @param text - Raw text that may contain zero or more `{key}` tokens.
  * @param ctx  - Runtime context (storefront data, page title, site name).
+ * @param escape - Applied to each value; pass `escapeHtml` when `text` is HTML.
  * @returns    - The text with all known tokens replaced.
  */
-export function resolveTags(text: string, ctx: DynamicTagContext): string {
+export function resolveTags(
+    text: string,
+    ctx: DynamicTagContext,
+    escape: (value: string) => string = (value) => value,
+): string {
     if (!text.includes('{')) return text; // fast-path: no tokens at all
 
     return text.replace(TOKEN_RE, (_match, key: string) => {
         const tag = tagMap.get(key);
-        return tag ? tag.resolve(ctx) : _match; // keep unknown tokens intact
+        return tag ? escape(tag.resolve(ctx)) : _match; // keep unknown tokens intact
     });
+}
+
+const HTML_ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+
+export function escapeHtml(value: string): string {
+    return value.replace(/[&<>"']/g, (character) => HTML_ENTITIES[character] ?? character);
 }
 
 /**
