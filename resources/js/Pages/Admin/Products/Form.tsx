@@ -99,7 +99,7 @@ interface Product {
     stock_quantity: number | null;
     is_featured: boolean;
     brand_id: number | null;
-    category_ids: number[];
+    categories: Category[];
     images: ProductImage[];
     variations: Array<{
         ulid: string;
@@ -278,7 +278,7 @@ export default function ProductForm({ product, categories, brands, attributes }:
         stock_quantity: product?.stock_quantity ?? (''),
         is_featured: product?.is_featured ?? false,
         brand_id: product?.brand_id ?? (''),
-        category_ids: product?.category_ids ?? ([] as number[]),
+        category_ids: (product?.categories ?? []).map((c) => c.id),
         image_ids: initialImageIds,
         meta_title: product?.meta_title ?? '',
         meta_description: product?.meta_description ?? '',
@@ -525,6 +525,9 @@ export default function ProductForm({ product, categories, brands, attributes }:
                                         onChange={(e) => setData('slug', e.target.value)}
                                         className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
                                     />
+                                    {errors.slug && (
+                                        <p className="mt-1 text-xs text-red-600">{errors.slug}</p>
+                                    )}
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700">
@@ -536,6 +539,9 @@ export default function ProductForm({ product, categories, brands, attributes }:
                                         onChange={(e) => setData('sku', e.target.value)}
                                         className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
                                     />
+                                    {errors.sku && (
+                                        <p className="mt-1 text-xs text-red-600">{errors.sku}</p>
+                                    )}
                                 </div>
                             </div>
                             <div>
