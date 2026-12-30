@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { registerWidget } from '../registry';
-import { resolveTags, useDynamicTagContext } from '../dynamicTags';
+import { escapeHtml, resolveTags, useDynamicTagContext } from '../dynamicTags';
 import { TagPickerButton } from '../dynamicTags/TagPickerButton';
 import type {
     WidgetDefinition,
@@ -19,7 +19,7 @@ function Preview({ component }: WidgetPreviewProps) {
 
     // Resolve dynamic tags before rendering HTML — tags may appear inside
     // HTML-formatted content so we resolve at the string level.
-    const resolved = resolveTags(text, ctx);
+    const resolved = resolveTags(text, ctx, escapeHtml);
 
     return (
         <p

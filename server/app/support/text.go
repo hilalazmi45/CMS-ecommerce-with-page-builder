@@ -1,8 +1,11 @@
 package support
 
 import (
+	"regexp"
 	"strings"
 	"unicode"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 // invisible is Laravel's Str::INVISIBLE_CHARACTERS and a null byte.
@@ -16,4 +19,26 @@ func Trim(text string) string {
 	return strings.TrimFunc(text, func(r rune) bool {
 		return unicode.IsSpace(r) || strings.ContainsRune(invisible, r)
 	})
+}
+
+var (
+	// latin holds the letters that have no accent to take off.
+	latin = strings.NewReplacer("ß", "ss", "æ", "ae", "œ", "oe", "ø", "o", "đ", "d", "ð", "d", "ł", "l", "þ", "th", "ı", "i",
+		"–", "-", "—", "-", "_", "-", "@", "-at-")
+	notSlug    = regexp.MustCompile(`[^-a-z0-9\s]+`)
+	slugSpaces = regexp.MustCompile(`[-\s]+`)
+)
+
+// Slug makes an address from a name, as Laravel's Str::slug. It is empty for a
+// name without any Latin letter or digit.
+func Slug(name string) string {
+	plain := strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.Mn, r) {
+			return -1
+		}
+		return r
+	}, norm.NFKD.String(strings.ToLower(name)))
+	words := slugSpaces.ReplaceAllString(notSlug.ReplaceAllString(latin.Replace(plain), ""), "-")
+
+	return strings.Trim(words, "-")
 }

@@ -27,10 +27,20 @@ type step struct {
 	Path   string         `json:"path"`
 	Form   map[string]any `json:"form"`
 	JSON   bool           `json:"json"`
-	// Save keeps values of the answer for later steps, which use them as {name}.
+	// File sends the form as an upload, with this file in the field "file".
+	File *file `json:"file"`
+	// Save keeps values of the answer for later steps, which use them as {name},
+	// or as "{#name}" for a number.
 	Save map[string]string `json:"save"`
 	// Intended gives the reason for every difference that starts with the key.
 	Intended map[string]string `json:"intended"`
+}
+
+// file has text, or anything else as base64.
+type file struct {
+	Name   string `json:"name"`
+	Text   string `json:"text"`
+	Base64 []byte `json:"base64"`
 }
 
 func main() {

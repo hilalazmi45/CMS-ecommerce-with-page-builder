@@ -13,7 +13,11 @@ import (
 	"visual-commerce/app/domain/identity"
 )
 
-var adminPages = []string{"/admin", "/admin/users", "/admin/users/create", "/admin/roles", "/admin/roles/create"}
+var adminPages = []string{
+	"/admin", "/admin/users", "/admin/users/create", "/admin/roles", "/admin/roles/create", "/admin/media", "/admin/products",
+	"/admin/products/create", "/admin/product-categories", "/admin/product-brands", "/admin/cms-pages", "/admin/cms-pages/create",
+	"/admin/theme-templates",
+}
 
 func TestAdminIsClosedToCustomers(t *testing.T) {
 	fresh(t)
@@ -43,7 +47,13 @@ func TestStaffSeeOnlyWhatTheirRoleAllows(t *testing.T) {
 	c := signedIn(t, newUser(t, "order_fulfilment"))
 	equal(t, "dashboard", c.get("/admin").page(t).Component, "Admin/Dashboard")
 	for _, path := range append(adminPages[1:], "/admin/users/"+target.Ulid+"/edit") {
-		c.get(path).hasStatus(t, http.StatusForbidden)
+		status := http.StatusForbidden
+		if path == "/admin/products" {
+			status = http.StatusOK
+		}
+		if got := c.get(path).StatusCode; got != status {
+			t.Errorf("%s gave %d; want %d", path, got, status)
+		}
 	}
 	c.send("DELETE", "/admin/users/"+target.Ulid, nil).hasStatus(t, http.StatusForbidden)
 	c.post("/admin/roles", map[string]any{"name": "Mine", "slug": "mine", "level": 9}).hasStatus(t, http.StatusForbidden)

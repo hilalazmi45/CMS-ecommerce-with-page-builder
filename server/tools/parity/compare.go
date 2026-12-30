@@ -54,8 +54,9 @@ func compare(php, golang *server, step step) ([]string, error) {
 		for _, name := range slices.Sorted(maps.Keys(want[i].headers)) {
 			// Go may send these where PHP does not, but never the other way round.
 			extra := (name == "Vary" || name == "X-RateLimit-Limit") && want[i].headers[name] == ""
-			if want[i].headers[name] != got[i].headers[name] && !extra {
-				add(prefix+name, want[i].headers[name], got[i].headers[name])
+			left, right := php.normal(name, want[i].headers[name]), golang.normal(name, got[i].headers[name])
+			if left != right && !extra {
+				add(prefix+name, left, right)
 			}
 		}
 		if !slices.Equal(want[i].cookies, got[i].cookies) {

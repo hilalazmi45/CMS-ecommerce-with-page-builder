@@ -3,6 +3,8 @@ module visual-commerce
 go 1.26.10
 
 require (
+	github.com/gabriel-vasile/mimetype v1.4.16
+	github.com/gen2brain/webp v0.6.4
 	github.com/go-sql-driver/mysql v1.9.0
 	github.com/goravel/framework v1.19.0
 	github.com/goravel/gin v1.19.0
@@ -10,6 +12,7 @@ require (
 	github.com/goravel/sqlite v1.19.0
 	github.com/ncruces/go-sqlite3 v0.35.5
 	github.com/oklog/ulid/v2 v2.1.2
+	golang.org/x/net v0.65.0
 	golang.org/x/text v0.45.0
 	gorm.io/gorm v1.31.2
 )
@@ -47,10 +50,10 @@ require (
 	github.com/dave/dst v0.28.0 // indirect
 	github.com/dromara/carbon/v2 v2.6.17 // indirect
 	github.com/dustin/go-humanize v1.0.1 // indirect
+	github.com/ebitengine/purego v0.10.1 // indirect
 	github.com/erikgeiser/coninput v0.0.0-20211004153227-1c3628e74d0f // indirect
 	github.com/felixge/httpsnoop v1.1.0 // indirect
 	github.com/fsnotify/fsnotify v1.9.0 // indirect
-	github.com/gabriel-vasile/mimetype v1.4.16 // indirect
 	github.com/gin-contrib/sse v1.1.1 // indirect
 	github.com/gin-contrib/timeout v1.2.5 // indirect
 	github.com/gin-gonic/gin v1.12.0 // indirect
@@ -140,7 +143,6 @@ require (
 	golang.org/x/crypto v0.62.0 // indirect
 	golang.org/x/exp v0.0.0-20261214193729-c46b427933ef // indirect
 	golang.org/x/mod v0.44.0 // indirect
-	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/term v0.49.0 // indirect

@@ -153,6 +153,10 @@ func Boot() {
 		"ssr_concurrency": setting("INERTIA_SSR_CONCURRENCY", 32),
 	})
 
+	config.Add("media", map[string]any{
+		"root": env("MEDIA_ROOT", path.Base("../storage/app/public")),
+	})
+
 	config.Add("seeder", map[string]any{
 		"admin_name":     env("SUPER_ADMIN_NAME", "Super Admin"),
 		"admin_email":    env("SUPER_ADMIN_EMAIL", ""),

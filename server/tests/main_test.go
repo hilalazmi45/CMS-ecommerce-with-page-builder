@@ -24,8 +24,9 @@ import (
 const appURL = "http://shop.test"
 
 var (
-	handler http.Handler
-	logFile string
+	handler   http.Handler
+	logFile   string
+	mediaRoot string
 )
 
 func TestMain(m *testing.M) { os.Exit(run(m)) }
@@ -46,9 +47,11 @@ func run(m *testing.M) int {
 		panic(err)
 	}
 
+	mediaRoot = filepath.Join(directory, "media")
+
 	env := map[string]string{
-		"LOG_FILE": logFile,
-		"APP_ENV":  "testing", "APP_DEBUG": "false", "APP_NAME": "Test Shop", "APP_URL": appURL,
+		"LOG_FILE": logFile, "MEDIA_ROOT": mediaRoot,
+		"APP_ENV": "testing", "APP_DEBUG": "false", "APP_NAME": "Test Shop", "APP_URL": appURL,
 		"APP_KEY": strings.Repeat("k", 32), "BCRYPT_ROUNDS": "4", "INERTIA_SSR_ENABLED": "false",
 		"MAIL_MAILER": "smtp", "LOG_LEVEL": "debug", "TRUSTED_PROXIES": "null",
 		"SESSION_DRIVER": "database", "SESSION_DOMAIN": "null", "SESSION_SECURE_COOKIE": "false",

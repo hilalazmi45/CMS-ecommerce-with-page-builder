@@ -3,8 +3,11 @@ package support
 import (
 	"context"
 	"errors"
+	"maps"
+	"slices"
 
 	"github.com/go-sql-driver/mysql"
+	"github.com/goravel/framework/contracts/database/orm"
 	"github.com/goravel/framework/facades"
 	"github.com/ncruces/go-sqlite3"
 	"gorm.io/gorm"
@@ -44,4 +47,54 @@ func (withoutValues) ParamsFilter(_ context.Context, sql string, _ ...any) (stri
 
 func (l withoutValues) LogMode(level logger.LogLevel) logger.Interface {
 	return withoutValues{l.Interface.LogMode(level)}
+}
+
+// SaveRow writes only the given columns, so that a new row (id 0) gets the
+// defaults of the database. The table must not come from input.
+func SaveRow(tx orm.Query, table string, id uint64, ulid string, columns map[string]any) error {
+	values := maps.Clone(columns)
+	values["updated_at"] = Now()
+	if id != 0 {
+		_, err := tx.Table(table).Where("id", id).Update(values)
+		return err
+	}
+	values["ulid"], values["created_at"] = ulid, values["updated_at"]
+
+	return tx.Table(table).Create(values)
+}
+
+// SyncLinks makes ids the complete list of the owner's links. The names must not
+// come from input.
+func SyncLinks(tx orm.Query, table, owner string, ownerID uint64, related string, ids []uint64) error {
+	var current []uint64
+	if err := tx.Table(table).Where(owner, ownerID).Pluck(related, &current); err != nil {
+		return err
+	}
+
+	if removed := Without(current, ids); len(removed) > 0 {
+		_, err := tx.Exec("DELETE FROM "+table+" WHERE "+owner+" = ? AND "+related+" IN ?", ownerID, removed)
+		if err != nil {
+			return err
+		}
+	}
+	for _, id := range Without(ids, current) {
+		_, err := tx.Exec("INSERT INTO "+table+" ("+owner+", "+related+") VALUES (?, ?)", ownerID, id)
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// Without returns the ids that are not in excluded, each one once.
+func Without(ids, excluded []uint64) []uint64 {
+	var rest []uint64
+	for _, id := range ids {
+		if !slices.Contains(excluded, id) && !slices.Contains(rest, id) {
+			rest = append(rest, id)
+		}
+	}
+
+	return rest
 }

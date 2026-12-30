@@ -60,8 +60,8 @@ type RoleOption struct {
 	Level uint   `json:"level"`
 }
 
-// UserResource is the user row without the password hash and remember token.
-type UserResource struct {
+// UserRow is the user row without the password hash and remember token.
+type UserRow struct {
 	ID                 uint64       `json:"id"`
 	Ulid               string       `json:"ulid"`
 	Name               string       `json:"name"`
@@ -73,7 +73,11 @@ type UserResource struct {
 	CreatedAt          support.Time `json:"created_at"`
 	UpdatedAt          support.Time `json:"updated_at"`
 	DeletedAt          *time.Time   `json:"deleted_at"`
-	Roles              []UserRole   `json:"roles"`
+}
+
+type UserResource struct {
+	UserRow
+	Roles []UserRole `json:"roles"`
 }
 
 type UserRole struct {
@@ -84,13 +88,16 @@ type UserRole struct {
 	} `json:"pivot"`
 }
 
-func NewUserResource(user *User) UserResource {
-	resource := UserResource{
+func NewUserRow(user *User) UserRow {
+	return UserRow{
 		ID: user.ID, Ulid: user.Ulid, Name: user.Name, Email: user.Email, EmailVerifiedAt: user.EmailVerifiedAt,
 		IsActive: user.IsActive, MustChangePassword: user.MustChangePassword, LastLoginAt: user.LastLoginAt,
 		CreatedAt: user.CreatedAt, UpdatedAt: user.UpdatedAt, DeletedAt: deletedAt(user.DeletedAt),
-		Roles: make([]UserRole, 0, len(user.Roles)),
 	}
+}
+
+func NewUserResource(user *User) UserResource {
+	resource := UserResource{UserRow: NewUserRow(user), Roles: make([]UserRole, 0, len(user.Roles))}
 	for i := range user.Roles {
 		role := UserRole{RoleResource: NewRoleResource(&user.Roles[i])}
 		role.Pivot.UserID, role.Pivot.RoleID = user.ID, role.ID

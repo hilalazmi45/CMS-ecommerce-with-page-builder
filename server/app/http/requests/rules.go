@@ -3,8 +3,10 @@ package requests
 import (
 	"context"
 	"fmt"
+	"strconv"
 
 	contractsvalidation "github.com/goravel/framework/contracts/validation"
+	"github.com/goravel/framework/facades"
 
 	"visual-commerce/app/domain/identity"
 	"visual-commerce/app/http/auth"
@@ -12,7 +14,7 @@ import (
 
 // Rules are the Laravel rules the framework lacks or applies differently.
 func Rules() []contractsvalidation.Rule {
-	return []contractsvalidation.Rule{currentPassword{}, trueOrFalse{}, noDuplicates{}}
+	return []contractsvalidation.Rule{currentPassword{}, trueOrFalse{}, noDuplicates{}, row{}}
 }
 
 type currentPassword struct{}
@@ -72,3 +74,21 @@ func (noDuplicates) Passes(_ context.Context, data contractsvalidation.Data, val
 func (noDuplicates) Message(context.Context) string {
 	return "The :attribute field has a duplicate value."
 }
+
+// row accepts the id of an existing row of a table. The exists rule lets MySQL
+// read "5abc" as 5.
+type row struct{}
+
+func (row) Signature() string { return "row" }
+
+func (row) Passes(ctx context.Context, _ contractsvalidation.Data, value any, options ...any) bool {
+	id, err := strconv.ParseUint(fmt.Sprint(value), 10, 64)
+	if err != nil {
+		return false
+	}
+	found, err := facades.Orm().WithContext(ctx).Query().Table(fmt.Sprint(options[0])).Where("id", id).Exists()
+
+	return err == nil && found
+}
+
+func (row) Message(context.Context) string { return "The selected :attribute is invalid." }

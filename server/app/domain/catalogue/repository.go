@@ -2,15 +2,13 @@ package catalogue
 
 import (
 	"context"
-	"errors"
 	"math"
 
 	"github.com/goravel/framework/contracts/database/orm"
-	frameworkerrors "github.com/goravel/framework/errors"
 	"github.com/goravel/framework/facades"
-)
 
-var ErrNotFound = errors.New("record not found")
+	"visual-commerce/app/support"
+)
 
 func query(ctx context.Context) orm.Query {
 	return facades.Orm().WithContext(ctx).Query()
@@ -31,19 +29,13 @@ func FindBySlug(ctx context.Context, slug string) (*Product, error) {
 		With("OgImage").
 		Where("slug", slug).
 		FirstOrFail(&product)
-	if errors.Is(err, frameworkerrors.OrmRecordNotFound) {
-		return nil, ErrNotFound
-	}
 
-	return &product, err
+	return &product, support.Found(err)
 }
 
 func Featured(ctx context.Context, limit int) ([]Product, error) {
 	var products []Product
-	err := query(ctx).
-		With("Brand").
-		With("Images", imagesInOrder).
-		With("Images.Media").
+	err := withCardRelations(query(ctx)).
 		Where("status", "active").
 		Where("is_featured", true).
 		Limit(limit).
@@ -108,4 +100,50 @@ func SummariseReviews(ctx context.Context, productID uint64) (ReviewSummary, err
 	average := math.Round(*row.Average*10) / 10
 
 	return ReviewSummary{Average: &average, Count: row.Count}, nil
+}
+
+// withCardRelations loads what a product grid shows.
+func withCardRelations(q orm.Query) orm.Query {
+	return q.With("Brand").With("Images", imagesInOrder).With("Images.Media")
+}
+
+// Active lists the first products of the shop.
+func Active(ctx context.Context, limit int) ([]Product, error) {
+	var products []Product
+	err := withCardRelations(query(ctx)).Where("status", "active").
+		OrderBy("sort_order").OrderBy("id").Limit(limit).Get(&products)
+
+	return products, err
+}
+
+func ActiveInBrand(ctx context.Context, brandID uint64) ([]Product, error) {
+	var products []Product
+	err := withCardRelations(query(ctx)).Where("status", "active").Where("brand_id", brandID).
+		OrderBy("id").Get(&products)
+
+	return products, err
+}
+
+func ActiveInCategory(ctx context.Context, categoryID uint64) ([]Product, error) {
+	var products []Product
+	err := withCardRelations(query(ctx)).Where("status", "active").Where(inCategory, categoryID).
+		OrderBy("sort_order").OrderBy("id").Get(&products)
+
+	return products, err
+}
+
+const inCategory = "id IN (SELECT product_id FROM product_category_product WHERE product_category_id = ?)"
+
+func FindBrandBySlug(ctx context.Context, slug string) (*Brand, error) {
+	var brand Brand
+	err := query(ctx).With("Logo").Where("slug", slug).FirstOrFail(&brand)
+
+	return &brand, support.Found(err)
+}
+
+func FindCategoryBySlug(ctx context.Context, slug string) (*Category, error) {
+	var category Category
+	err := query(ctx).With("Image").Where("slug", slug).FirstOrFail(&category)
+
+	return &category, support.Found(err)
 }

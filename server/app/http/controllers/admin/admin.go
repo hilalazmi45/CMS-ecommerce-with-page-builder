@@ -13,6 +13,7 @@ import (
 	"visual-commerce/app/domain/reports"
 	"visual-commerce/app/http/auth"
 	"visual-commerce/app/http/inertia"
+	"visual-commerce/app/support"
 )
 
 func render(ctx contractshttp.Context, component string, props inertia.Props) contractshttp.Response {
@@ -39,6 +40,35 @@ func refuse(ctx contractshttp.Context, err error) contractshttp.Response {
 func done(ctx contractshttp.Context, path, message string) contractshttp.Response {
 	ctx.Request().Session().Flash("success", message)
 	return inertia.To(ctx, path)
+}
+
+// doneHere stays on the page that sent the form.
+func doneHere(ctx contractshttp.Context, message string) contractshttp.Response {
+	ctx.Request().Session().Flash("success", message)
+	return inertia.Back(ctx)
+}
+
+// query reads a filter from the address, trimmed as Laravel does.
+func query(ctx contractshttp.Context, name string) string {
+	return support.Trim(ctx.Request().Query(name))
+}
+
+// filters gives the page back the filters that the address has.
+func filters(ctx contractshttp.Context, names ...string) support.Object {
+	sent := ctx.Request().Origin().URL.Query()
+	values := support.Object{}
+	for _, name := range names {
+		if !sent.Has(name) {
+			continue
+		}
+		var value any
+		if text := query(ctx, name); text != "" {
+			value = text
+		}
+		values = append(values, support.Pair{Key: name, Value: value})
+	}
+
+	return values
 }
 
 func Dashboard(ctx contractshttp.Context) contractshttp.Response {

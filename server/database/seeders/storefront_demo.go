@@ -9,6 +9,7 @@ import (
 
 	"visual-commerce/app/domain/catalogue"
 	"visual-commerce/app/domain/cms"
+	"visual-commerce/app/domain/media"
 	"visual-commerce/app/domain/pagebuilder"
 	"visual-commerce/app/support"
 )
@@ -158,21 +159,21 @@ func seedImage(tx orm.Query, productID uint64, data demoProduct) error {
 		return err
 	}
 	if len(images) > 0 {
-		_, err := tx.Model(&catalogue.Media{}).Where("id", images[0].MediaID).
+		_, err := tx.Model(&media.File{}).Where("id", images[0].MediaID).
 			Update(map[string]any{"disk": "public", "path": data.ImageURL, "alt": data.Name, "title": data.Name})
 		return err
 	}
 
 	collection := "products"
-	media := catalogue.Media{
+	file := media.File{
 		Ulid: support.NewULID(), Disk: "public", Path: data.ImageURL, FileName: data.Slug + ".jpg",
 		MimeType: "image/jpeg", Extension: "jpg", Alt: &data.Name, Title: &data.Name, Collection: &collection,
 	}
-	if err := tx.Create(&media); err != nil {
+	if err := tx.Create(&file); err != nil {
 		return err
 	}
 
-	return tx.Omit("Media").Create(&catalogue.ProductImage{ProductID: productID, MediaID: media.ID, IsFeatured: true})
+	return tx.Omit("Media").Create(&catalogue.ProductImage{ProductID: productID, MediaID: file.ID, IsFeatured: true})
 }
 
 func idOf(tx orm.Query, table, key, value string) (uint64, error) {

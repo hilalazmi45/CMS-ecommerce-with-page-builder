@@ -111,6 +111,20 @@ func (c *client) post(path string, form any) *response {
 	return c.send(http.MethodPost, path, form)
 }
 
+// fetch calls an address as the page builder does, which reads the JSON itself.
+func (c *client) fetch(method, path string, body any) *response {
+	c.t.Helper()
+	if c.cookie("XSRF-TOKEN") == "" {
+		c.get("/login")
+	}
+	encoded, err := json.Marshal(body)
+	check(c.t, err)
+
+	return c.do(method, path, bytes.NewReader(encoded), map[string]string{
+		"Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest", "X-XSRF-TOKEN": c.cookie("XSRF-TOKEN"),
+	})
+}
+
 func (c *client) cookie(name string) string {
 	site, _ := url.Parse(appURL)
 	for _, cookie := range c.http.Jar.Cookies(site) {
@@ -183,6 +197,13 @@ func (r *response) prop(t *testing.T, name string, target any) {
 		t.Fatalf("the page has no prop %q", name)
 	}
 	check(t, json.Unmarshal(value, target))
+}
+
+// json reads an answer that is not a page.
+func (r *response) json(t *testing.T, status int, target any) {
+	t.Helper()
+	r.hasStatus(t, status)
+	check(t, json.Unmarshal([]byte(r.body), target))
 }
 
 func (r *response) redirectsTo(t *testing.T, path string) {

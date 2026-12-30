@@ -20,7 +20,7 @@ import (
 
 func Web() {
 	facades.Route().Static("build", facades.App().PublicPath("build"))
-	facades.Route().Static("storage", facades.App().PublicPath("storage"))
+	facades.Route().Middleware(middleware.Uploads{}).Static("storage", facades.Config().GetString("media.root"))
 
 	facades.Route().Fallback(func(ctx contractshttp.Context) contractshttp.Response {
 		ctx.Response().Header("Cache-Control", "no-cache, private")
@@ -28,12 +28,19 @@ func Web() {
 	})
 
 	facades.Route().Middleware(session.Start{}, middleware.Web{}).Group(func(r route.Router) {
+		r.Get("/", storefront.Home).Name("storefront.home")
 		r.Get("/product/{product}", storefront.ShowProduct).Name("storefront.product")
+		r.Get("/product-category/{category}", storefront.ShowCategory).Name("storefront.category")
+		r.Get("/brand/{brand}", storefront.ShowBrand).Name("storefront.brand")
+		r.Middleware(perMinute("forms.submit", 5)).Post("/forms/submit", storefront.SubmitForm).Name("storefront.forms.submit")
 		r.Middleware(perMinute("cart.add", 30)).Post("/cart/add", storefront.AddToCart).Name("cart.add")
 
 		r.Middleware(middleware.Guest{}).Group(guestRoutes)
 		r.Middleware(middleware.SignedIn{}).Group(accountRoutes)
 		r.Prefix("admin").Middleware(middleware.SignedIn{}, middleware.Staff{}).Group(adminRoutes)
+
+		// Last, because it takes every address of one part.
+		r.Get("/{slug}", storefront.ShowPage).Name("storefront.cms-page")
 	})
 }
 
@@ -84,6 +91,50 @@ func adminRoutes(r route.Router) {
 	r.Put("/roles/{role}", admin.UpdateRole).Name("admin.roles.update")
 	r.Patch("/roles/{role}", admin.UpdateRole)
 	r.Delete("/roles/{role}", admin.DeleteRole).Name("admin.roles.destroy")
+
+	r.Get("/media", admin.ListMedia).Name("admin.media.index")
+	r.Post("/media", admin.UploadMedia).Name("admin.media.store")
+	r.Delete("/media/{media}", admin.DeleteMedia).Name("admin.media.destroy")
+
+	r.Get("/products", admin.ListProducts).Name("admin.products.index")
+	r.Get("/products/create", admin.NewProduct).Name("admin.products.create")
+	r.Post("/products", admin.CreateProduct).Name("admin.products.store")
+	r.Get("/products/{product}/edit", admin.EditProduct).Name("admin.products.edit")
+	r.Put("/products/{product}", admin.UpdateProduct).Name("admin.products.update")
+	r.Patch("/products/{product}", admin.UpdateProduct)
+	r.Delete("/products/{product}", admin.DeleteProduct).Name("admin.products.destroy")
+
+	r.Get("/product-categories", admin.ListCategories).Name("admin.product-categories.index")
+	r.Post("/product-categories", admin.CreateCategory).Name("admin.product-categories.store")
+	r.Put("/product-categories/{product_category}", admin.UpdateCategory).Name("admin.product-categories.update")
+	r.Patch("/product-categories/{product_category}", admin.UpdateCategory)
+	r.Delete("/product-categories/{product_category}", admin.DeleteCategory).Name("admin.product-categories.destroy")
+
+	r.Get("/product-brands", admin.ListBrands).Name("admin.product-brands.index")
+	r.Post("/product-brands", admin.CreateBrand).Name("admin.product-brands.store")
+	r.Put("/product-brands/{product_brand}", admin.UpdateBrand).Name("admin.product-brands.update")
+	r.Patch("/product-brands/{product_brand}", admin.UpdateBrand)
+	r.Delete("/product-brands/{product_brand}", admin.DeleteBrand).Name("admin.product-brands.destroy")
+
+	r.Get("/cms-pages", admin.ListPages).Name("admin.cms-pages.index")
+	r.Get("/cms-pages/create", admin.NewPage).Name("admin.cms-pages.create")
+	r.Post("/cms-pages", admin.CreatePage).Name("admin.cms-pages.store")
+	r.Get("/cms-pages/{page}/edit", admin.EditPage).Name("admin.cms-pages.edit")
+	r.Put("/cms-pages/{page}", admin.UpdatePage).Name("admin.cms-pages.update")
+	r.Patch("/cms-pages/{page}", admin.UpdatePage)
+	r.Delete("/cms-pages/{page}", admin.DeletePage).Name("admin.cms-pages.destroy")
+	r.Post("/cms-pages/{page}/content", admin.SavePageContent).Name("admin.cms-pages.save-content")
+
+	r.Get("/theme-templates", admin.ListThemeTemplates).Name("admin.theme-templates.index")
+	r.Patch("/theme-templates/{template}/conditions", admin.UpdateConditions).Name("admin.theme-templates.update-conditions")
+
+	r.Get("/builder/templates", admin.ListSavedTemplates).Name("admin.builder.templates.index")
+	r.Post("/builder/templates", admin.CreateSavedTemplate).Name("admin.builder.templates.store")
+	r.Delete("/builder/templates/{template}", admin.DeleteSavedTemplate).Name("admin.builder.templates.destroy")
+	r.Get("/builder/{type}/{ulid}/edit", admin.EditDocument).Name("admin.builder.edit")
+	r.Post("/builder/{type}/{ulid}/save", admin.SaveDocument).Name("admin.builder.save")
+	r.Get("/builder/{type}/{ulid}/revisions", admin.ListRevisions).Name("admin.builder.revisions")
+	r.Post("/builder/{type}/{ulid}/restore", admin.RestoreRevision).Name("admin.builder.restore")
 }
 
 // perMinute counts per user, or per address for a guest.
